@@ -1,0 +1,14 @@
+Sala de treino - pixel art de verdade, 3 partes (sem personagens)
+
+sala_treino_parte1.png  960x180  vestiario/entrada: porta com SAIDA, armarios, banco, janelas, rack de bastoes e bokken, quadro de avisos, relogio, estante de tenis, extintor
+sala_treino_parte2.png  960x180  arena: tatame azul com circulo e marcas de inicio, espelhos com barra, vitrine de trofeus, rack de luvas, placa TREINO e banner com a chama
+sala_treino_parte3.png  960x180  treino: sacos de pancada, saco de velocidade, boneco de madeira, halteres, rack de agachamento com barra, kettlebells, quadro branco, tatames, bebedouro
+sala_treino_completa.png 2880x180  as 3 partes lado a lado
+ampliado_3x/  as partes em 3x (nearest) so para visualizar
+
+- Paleta fixa de 82 cores, sem transparencia e sem suavizacao (cada pixel e de uma cor da paleta).
+- Resolucao 960x180: uma tela de 320x180 cabe 3 vezes na largura de cada parte.
+- Chao: o piso comeca em y=138; sugestao de linha dos pes dos lutadores em y=160. Centro do tatame na parte 2: x=480.
+- Vista de fora: cidade ao entardecer. Linha do horizonte em y=64 (altura dos olhos); os predios tem faces laterais e telhados convergindo para o ponto de fuga em x=480, y=64. Predios distantes ficam menores, mais claros e com neblina; os proximos aparecem de cima (telhados).
+- Cada parte tem o proprio ponto de fuga no centro (vigas do teto e tabuas do piso abrem a partir dele), entao nas divisas entre as partes ha um pilar de aco.
+- Para outras resolucoes, redimensione sempre com vizinho mais proximo (nearest).

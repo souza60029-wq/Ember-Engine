@@ -10,6 +10,7 @@ extends Control
 
 const Glifos = preload("res://engine/nucleo/Glifos.gd")
 const Sprites = preload("res://engine/nucleo/Sprites.gd")
+const Personagem = preload("res://engine/nucleo/Personagem.gd")
 
 const PASTA_UI := "res://ui/selecao/"
 const VIEW_W := 960.0
@@ -19,6 +20,7 @@ const CARD_W := 62.0
 const CARD_H := 62.0
 const CARD_FOLGA := 6.0
 const COLUNAS := 10
+const ALTURA_PREVIA := 250.0   # altura do personagem animado na seleção (px)
 const BASE_GRADE := 468.0   # borda de baixo da grade de cards (os cards ficam embaixo, como no Strive)
 const LIMIAR_STICK := 0.6
 const COR_P1 := Color(0.3, 1.0, 0.4)
@@ -31,6 +33,8 @@ var _escolha1: int = -1
 var _cols: int = 6
 var _eixo_estado: Dictionary = {}
 var _saindo: bool = false
+var _anim_t: Array = [0.0, 0.0]     # tempo (s) da animação de cada lado
+var _anim_ch: Array = ["", ""]      # qual personagem e animação cada lado toca
 var _rect_ok := Rect2(380.0, 478.0, 200.0, 42.0)
 var _rect_voltar := Rect2(20.0, 478.0, 130.0, 42.0)
 
@@ -56,9 +60,17 @@ func _ready() -> void:
 	_cols = COLUNAS
 	# Música sorteada de musica/selecao/ (várias); se a pasta estiver vazia, usa musica/selecao.
 	get_node("/root/Audio").tocar_aleatoria("selecao", "selecao")
+	_aplicar_video()
+	get_node("/root/Video").mudou.connect(_aplicar_video)
 
 
-func _process(_d: float) -> void:
+func _aplicar_video() -> void:
+	get_node("/root/Video").aplicar(self)
+
+
+func _process(d: float) -> void:
+	_anim_t[0] = float(_anim_t[0]) + d
+	_anim_t[1] = float(_anim_t[1]) + d
 	queue_redraw()
 
 
@@ -174,25 +186,53 @@ func _cursor_em(i: int, cor: Color, nome_ui: String, ativo: bool) -> void:
 	draw_rect(r.grow(3.0), Color(cor.r, cor.g, cor.b, pulso), false, 4.0)
 
 
+# Personagem animado de cada lado. Quem está escolhendo toca o afk; quem já confirmou toca o parado.
+# O da esquerda olha para a direita e o da direita olha para a esquerda (a arte pode vir virada para
+# qualquer lado: o "olhando" do arquivo decide se espelha).
 func _arte_lado(esquerda: bool) -> void:
+	var lado: int = 0 if esquerda else 1
 	var idx: int = -1
+	var anim: String = "afk"
 	if esquerda:
-		idx = _escolha1 if _escolha1 >= 0 else (_cursor if _fase == 0 else -1)
-	else:
-		idx = _cursor if _fase == 1 else -1
-	var area := Rect2(10.0, 70.0, 300.0, 400.0) if esquerda else Rect2(650.0, 70.0, 300.0, 400.0)
+		if _escolha1 >= 0:
+			idx = _escolha1
+			anim = "parado"
+		elif _fase == 0:
+			idx = _cursor
+	elif _fase == 1:
+		idx = _cursor
 	if idx < 0:
 		return
+	var chave: String = "%d:%s" % [idx, anim]
+	if chave != str(_anim_ch[lado]):
+		_anim_ch[lado] = chave
+		_anim_t[lado] = 0.0
 	var item: Dictionary = _itens[idx]
 	var per: Dictionary = item["personagem"]
-	var tex: Texture2D = _arte(item, str(per.get("arte_selecao", "")))
-	if tex == null:
+	var area := Rect2(10.0, 70.0, 300.0, 400.0) if esquerda else Rect2(650.0, 70.0, 300.0, 400.0)
+	var moves: Dictionary = (per.get("forge", {}) as Dictionary).get("moves", {})
+	var m: Dictionary = moves.get(anim, moves.get("parado", {}))
+	var base: Dictionary = moves.get("parado", {})
+	if not m.is_empty() and not base.is_empty() and not (base["frames"] as Array).is_empty():
+		var t: int = int(float(_anim_t[lado]) * 60.0)
+		var f: Dictionary = (m["frames"] as Array)[Personagem._idx_cron(m, t)]
+		var tex: Texture2D = Sprites.textura(str(item["pasta"]) + str(f["sprite"]))
+		if tex != null:
+			var esc: float = ALTURA_PREVIA / float((base["frames"] as Array)[0]["h"])
+			var olha_esq: bool = str(per.get("olhando", "direita")) == "esquerda"
+			var visual_direita: bool = esquerda != olha_esq
+			var pes := Vector2(area.get_center().x, area.end.y)
+			Sprites.desenhar(self, tex, pes + Vector2(0.0, float(f.get("dy", 0)) * esc), visual_direita, Color.WHITE, esc)
+			return
+	# Sem animação: arte estática, espelhada para o lado certo.
+	var arte: Texture2D = _arte(item, str(per.get("arte_selecao", "")))
+	if arte == null:
 		return
-	var tam: Vector2 = tex.get_size()
-	var esc: float = minf(area.size.x / tam.x, area.size.y / tam.y)
-	var w: Vector2 = tam * esc
-	var x: float = area.position.x if esquerda else area.end.x - w.x
-	draw_texture_rect(tex, Rect2(x, area.end.y - w.y, w.x, w.y), false)
+	var tam: Vector2 = arte.get_size()
+	var e2: float = minf(area.size.x / tam.x, area.size.y / tam.y) * 0.65
+	var w: Vector2 = tam * e2
+	var olha_esq2: bool = str(per.get("olhando", "esquerda")) == "esquerda"
+	Sprites.desenhar(self, arte, Vector2(area.get_center().x, area.end.y), esquerda != olha_esq2, Color.WHITE, e2)
 
 
 func _nomes() -> void:

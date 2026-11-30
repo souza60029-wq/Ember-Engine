@@ -33,7 +33,6 @@ const LIMITE_ESQ: float = Combate.LIMITE_ESQ
 const LIMITE_DIR: float = Combate.LIMITE_DIR
 # Blow Off: o oponente é arremessado para longe (ARREMESSO_DISTANCIA). Se ele estiver na metade da tela
 # em direção à qual está sendo jogado (perto da parede), é arremessado contra a parede.
-const TELA_LARGURA: float = Combate.TELA_LARGURA
 const ARREMESSO_FRAMES: int = Combate.ARREMESSO_FRAMES
 const ARREMESSO_DISTANCIA: float = Combate.ARREMESSO_DISTANCIA
 const IMPOSING_FRAMES: int = Combate.IMPOSING_FRAMES
@@ -97,7 +96,7 @@ const ESCALA_MIN: float = 0.5
 const ESCALA_MAX: float = 6.0
 # TAMANHO GERAL dos personagens do formato antigo (multiplica altura_px). Era 2.7; agora 2.0 (cerca de
 # 25% menor). Para personagens do .ember o tamanho é EmberForge.ALTURA_ALVO.
-const TAMANHO_GERAL: float = 2.0
+const TAMANHO_GERAL: float = 2.0 * Combate.TAMANHO
 const JANELA_PULO_SOMBRA: int = Combate.JANELA_PULO_SOMBRA
 const JANELA_COMBO: int = Combate.JANELA_COMBO
 const DIRECAO_SALTO_MIN: float = Combate.DIRECAO_SALTO_MIN
@@ -156,6 +155,7 @@ var dano_sem_revide: float = 0.0    # % de vida perdida sem causar dano ao opone
 var _prox_visto: bool = false       # "proximo": o evento que o frame espera já aconteceu
 var _prox_espera: int = 0
 var _prox_total: int = 0
+var _res_cache: Dictionary = {}     # move_resolvido por nome (a cadeia de fallback é fixa por personagem)
 var _cargas: Dictionary = {}        # golpes charge: ticks segurando a direção e folga depois de soltar
 var _disparo_ago: int = 999         # ticks desde o último comando disparado (buffer não repete o mesmo toque)
 var _esq_vel: float = Combate.ESQUIVA_VEL   # velocidade da esquiva em curso (backdash e roll vêm da config)
@@ -192,6 +192,10 @@ var _ult_idx_tag: int = -1
 # Blocos de golpe: movimento programado, sons por sprite e encadeamento.
 var _mov_frames: int = 0
 var _mov_vx: float = 0.0
+# Deslocamento do Forge ("deslocamentos"): extra somado à velocidade do golpe.
+var _desl_vx: float = 0.0      # o que foi somado em vel.x no tick anterior
+var _recuo_t: int = 0          # ticks de recuo que faltam (ao acertar / ao bloquear)
+var _recuo_vx: float = 0.0     # velocidade do recuo (px/s, já com escala e direção)
 var _cadeia: int = 0
 var _ultimo_idx_som: int = -2
 # Fila de eventos para a Luta tocar sons: {"tipo": String, "golpe": Dictionary}
@@ -223,6 +227,7 @@ func definir_golpes(lista: Array) -> void:
 
 func definir_forge(f: Dictionary, esc: float) -> void:
 	forge = f
+	_res_cache = {}
 	escala = clampf(esc, ESCALA_MIN, ESCALA_MAX)
 	escala_sprite = escala
 
@@ -294,6 +299,8 @@ func _move_ok(nome: String) -> Dictionary:
 
 
 func move_resolvido(nome: String) -> Dictionary:
+	if _res_cache.has(nome):
+		return _res_cache[nome]
 	var cadeia: Array = [nome]
 	match nome:
 		"defesa_alta":
@@ -309,11 +316,14 @@ func move_resolvido(nome: String) -> Dictionary:
 		"afk":
 			cadeia.append("parado")
 	cadeia.append("parado")
+	var achado: Dictionary = {}
 	for n in cadeia:
 		var m: Dictionary = _move_ok(str(n))
 		if not m.is_empty():
-			return m
-	return {}
+			achado = m
+			break
+	_res_cache[nome] = achado
+	return achado
 
 
 # Índice do frame no tick t do move: passadas com repetições (cron), depois o trecho que repete para
@@ -389,6 +399,16 @@ func hit_rects() -> Array:
 		return _rects_forge(f, "hitbox")
 	if hitbox_ativa():
 		return [hitbox_rect()]
+	return []
+
+
+# Throwbox (agarrão) só vale em quadros "active", como a hitbox.
+func throw_rects() -> Array:
+	if tem_forge() and estado == Estado.ATACANDO and not golpe_atual.is_empty():
+		var f: Dictionary = quadro_forge()
+		if f.is_empty() or str(f["fase"]) != "active":
+			return []
+		return _rects_forge(f, "throwbox")
 	return []
 
 
@@ -982,6 +1002,9 @@ func resetar(x: float, olhando_direita: bool) -> void:
 	relogio = 0
 	_tras_antes = false
 	_mov_frames = 0
+	_desl_vx = 0.0
+	_recuo_t = 0
+	_recuo_vx = 0.0
 	_cadeia = 0
 	_ultimo_idx_som = -2
 	pulse = 0.0
@@ -999,6 +1022,7 @@ func resetar(x: float, olhando_direita: bool) -> void:
 	_manter = ""
 	_pendente = {}
 	_correndo = false
+	_res_cache = {}
 	_cargas = {}
 	_disparo_ago = 999
 	dano_sem_revide = 0.0
@@ -1198,6 +1222,7 @@ func _executar(g: Dictionary, encadeado: bool = false) -> void:
 	if not encadeado:
 		_cadeia = 0
 	_mov_frames = 0
+	_limpar_deslocamento()
 	_ultimo_idx_som = -2
 	if str(g["carga"]) != "":
 		carga_tras_t = 0.0
@@ -1249,12 +1274,70 @@ func _processar_ataque(apertados: Dictionary) -> void:
 	_blocos_do_quadro()
 	_sons_do_quadro()
 	_forge_tags()
+	vel.x -= _desl_vx
+	_desl_vx = 0.0
 	if _mov_frames > 0:
 		vel.x = _mov_vx
 		_mov_frames -= 1
 	elif not no_chao:
 		vel.x = 0.0
+	_aplicar_deslocamento()
 	_tentar_encadear(apertados)
+
+
+func _limpar_deslocamento() -> void:
+	vel.x -= _desl_vx
+	_desl_vx = 0.0
+	_recuo_t = 0
+	_recuo_vx = 0.0
+
+
+# "deslocamentos" do Forge, só em golpes: (1) andar durante os quadros de..ate (dist_px no total,
+# repartido pelos ticks desses quadros); (2) recuo depois de acertar/bloquear. Soma em vel.x;
+# paredes e separação de corpos continuam valendo (pos é limitada em _aplicar_fisica).
+func _aplicar_deslocamento() -> void:
+	if forge.is_empty():
+		return
+	var m: Dictionary = move_resolvido(nome_move())
+	if m.is_empty() or not m.has("desloc"):
+		return
+	var frente: float = 1.0 if direita else -1.0
+	var extra: float = 0.0
+	var cron: Array = m["cron"]
+	if not cron.is_empty() or not (m.get("cron_loop", []) as Array).is_empty():
+		var idx: int = _idx_cron(m, tempo - 1)
+		var frames: Array = m["frames"]
+		for q in (m["desloc"] as Dictionary)["quadros"]:
+			if idx < int(q["de"]) or idx > int(q["ate"]):
+				continue
+			var soma: int = 0
+			for i in range(int(q["de"]), mini(int(q["ate"]), frames.size() - 1) + 1):
+				soma += maxi(int(frames[i]["ticks"]), 1)
+			if soma > 0:
+				extra += float(q["dist_px"]) / float(soma) / DT * escala_sprite * frente
+	if _recuo_t > 0:
+		extra += _recuo_vx
+		_recuo_t -= 1
+	if extra != 0.0:
+		vel.x += extra
+		_desl_vx = extra
+
+
+# Chamado pela Luta quando este personagem acerta ("acerto") ou é bloqueado ("bloqueio") em
+# corpo a corpo: começa o recuo previsto no golpe (deslocamentos ao_acertar / ao_bloquear).
+func iniciar_recuo(res: String) -> void:
+	if forge.is_empty() or estado != Estado.ATACANDO:
+		return
+	var m: Dictionary = move_resolvido(nome_move())
+	if m.is_empty() or not m.has("desloc"):
+		return
+	var r: Dictionary = (m["desloc"] as Dictionary)["ao_acertar" if res == "acerto" else "ao_bloquear"]
+	var n: int = int(r["ticks"])
+	if n <= 0 or float(r["recuo_px"]) <= 0.0:
+		return
+	var frente: float = 1.0 if direita else -1.0
+	_recuo_t = n
+	_recuo_vx = -float(r["recuo_px"]) / float(n) / DT * escala_sprite * frente
 
 
 func _mult_vel() -> float:
@@ -1380,6 +1463,7 @@ func _fim_do_golpe() -> void:
 	golpe_atual = {}
 	tempo = 0
 	_mov_frames = 0
+	_limpar_deslocamento()
 	estado = Estado.PULANDO if no_chao else Estado.PARADO
 	var b: Dictionary = _bloco_do_tipo(g, "ao_fim")
 	if b.is_empty():
@@ -1563,7 +1647,7 @@ func hitbox_ativa() -> bool:
 	if estado != Estado.ATACANDO or golpe_atual.is_empty():
 		return false
 	if tem_forge():
-		return not hit_rects().is_empty()
+		return not hit_rects().is_empty() or not throw_rects().is_empty()
 	var inicio: int = int(golpe_atual["startup"])
 	var fim: int = inicio + int(golpe_atual["active"])
 	return tempo > inicio and tempo <= fim
@@ -1697,7 +1781,7 @@ func receber_acerto(g: Dictionary, dano: float) -> void:
 			_wall = true
 			duracao = 150
 			_ricochete = _tem_prop(g, "ricochete")
-			_wall_prox = 1.0 - clampf(absf(alvo - pos.x) / (TELA_LARGURA * 0.5), 0.0, 1.0)
+			_wall_prox = 1.0 - clampf(absf(alvo - pos.x) / Combate.ZONA_PAREDE, 0.0, 1.0)
 			_lancar_arco(alvo, ARREMESSO_FRAMES)
 		elif blowoff:
 			_arremessar()
@@ -1732,8 +1816,8 @@ func _aplicar_hit(hit: Dictionary) -> void:
 # jogado (perto da parede), ele vai até a parede; na outra metade, só é jogado ARREMESSO_DISTANCIA.
 func _arremessar() -> void:
 	var dir: float = _direcao_para_longe()
-	var meio: float = TELA_LARGURA * 0.5
-	var perto_da_parede: bool = (dir > 0.0 and pos.x > meio) or (dir < 0.0 and pos.x < meio)
+	# Perto da parede = a menos de ZONA_PAREDE dela, no lado para onde é jogado.
+	var perto_da_parede: bool = (dir > 0.0 and LIMITE_DIR - pos.x <= Combate.ZONA_PAREDE) or (dir < 0.0 and pos.x - LIMITE_ESQ <= Combate.ZONA_PAREDE)
 	var alvo: float
 	if perto_da_parede:
 		alvo = LIMITE_DIR if dir > 0.0 else LIMITE_ESQ

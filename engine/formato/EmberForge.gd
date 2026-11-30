@@ -7,11 +7,12 @@ extends RefCounted
 # NÃO manda (força, custo, física) a engine decide aqui. Arquivos v1 continuam valendo.
 
 const Formato = preload("res://engine/formato/Formato.gd")
+const Combate = preload("res://engine/nucleo/Combate.gd")
 
 const MAX_TICKS := 220
 # TAMANHO DO PERSONAGEM NA TELA: altura em px (de 540) que o primeiro quadro de "parado" ocupa.
-# Era 320; agora 240 (25% menor). Mude este valor para aumentar ou diminuir todos os personagens.
-const ALTURA_ALVO := 240.0
+# Vem de Combate.ALTURA_BASE x Combate.TAMANHO: mude Combate.TAMANHO para aumentar ou diminuir todos.
+const ALTURA_ALVO := Combate.ALTURA_BASE * Combate.TAMANHO
 # Se true, a escala é arredondada para baixo em número inteiro (pixels nítidos, mas o tamanho pula de
 # 2x para 3x). Com false, o tamanho segue ALTURA_ALVO exatamente.
 const ESCALA_INTEIRA := false
@@ -310,8 +311,10 @@ static func _vazio_embaixo(img: Image) -> int:
 # Sprites da mesma animação com os pés em alturas diferentes fariam o personagem "pular" entre
 # os quadros. Usa-se como referência o espaço vazio mais comum da animação e cada quadro é
 # deslocado para casar com ele. As boxes e a magia acompanham o sprite.
-static func _nivelar_pes(frames: Array, sids: Array, vazios: Dictionary) -> void:
-	if frames.size() < 2:
+# zero = true (move com "sem_bordas"): a referência é o chão (0 linhas vazias), então cada
+# quadro desce exatamente o próprio espaço transparente ("descer_y" do arquivo).
+static func _nivelar_pes(frames: Array, sids: Array, vazios: Dictionary, zero: bool = false) -> void:
+	if frames.size() < 2 and not zero:
 		return
 	var cont := {}
 	for sid in sids:
@@ -319,10 +322,11 @@ static func _nivelar_pes(frames: Array, sids: Array, vazios: Dictionary) -> void
 		cont[v] = int(cont.get(v, 0)) + 1
 	var ref: int = 0
 	var melhor: int = -1
-	for v in cont.keys():
-		if int(cont[v]) > melhor or (int(cont[v]) == melhor and int(v) < ref):
-			melhor = int(cont[v])
-			ref = int(v)
+	if not zero:
+		for v in cont.keys():
+			if int(cont[v]) > melhor or (int(cont[v]) == melhor and int(v) < ref):
+				melhor = int(cont[v])
+				ref = int(v)
 	for i in range(frames.size()):
 		var dy: int = int(vazios.get(sids[i], 0)) - ref
 		if dy == 0:
@@ -334,6 +338,32 @@ static func _nivelar_pes(frames: Array, sids: Array, vazios: Dictionary) -> void
 				b[1] = int(b[1]) + dy
 		if typeof(fr["magia"]) == TYPE_DICTIONARY:
 			fr["magia"]["y"] = int(fr["magia"]["y"]) + dy
+
+
+# "deslocamentos" do Forge: lista de {k: quadros|ao_acertar|ao_bloquear, ...}.
+# Distâncias em px de sprite (a engine multiplica por escala_sprite e pela direção).
+static func _desloc(v: Variant, mapa: Dictionary) -> Dictionary:
+	var r := {"quadros": [], "ao_acertar": {"recuo_px": 0.0, "ticks": 0}, "ao_bloquear": {"recuo_px": 0.0, "ticks": 0}}
+	if typeof(v) != TYPE_ARRAY:
+		return r
+	for it in v:
+		if typeof(it) != TYPE_DICTIONARY:
+			continue
+		var k: String = str(it.get("k", ""))
+		if k == "quadros":
+			var de: int = int(it.get("de", 0))
+			var ate: int = int(it.get("ate", de))
+			if de > ate:
+				var t: int = de
+				de = ate
+				ate = t
+			var dist: float = float(it.get("dist_px", 0.0))
+			if dist == 0.0 or not mapa.has(de) or not mapa.has(ate):
+				continue
+			r["quadros"].append({"de": int(mapa[de]), "ate": int(mapa[ate]), "dist_px": dist})
+		elif k == "ao_acertar" or k == "ao_bloquear":
+			r[k] = {"recuo_px": maxf(float(it.get("recuo_px", 0.0)), 0.0), "ticks": maxi(int(it.get("ticks", 1)), 1)}
+	return r
 
 
 static func _primeira_hitbox(mv: Dictionary) -> Array:
@@ -488,7 +518,14 @@ static func _move(nome: String, m: Dictionary, arquivos: Dictionary, tamanhos: D
 		for c0 in m.get("condicoes", []):
 			if typeof(c0) == TYPE_DICTIONARY and str(c0.get("k", "")) == "no_ar":
 				no_ar = true
-	if NIVELA_PES.has(nome) or ((tipo_m == "Padrao" or tipo_m == "Golpes") and not no_ar):
+	# "sem_bordas" (Forge, por move): true = ignora a parte transparente da folha (pé no chão em
+	# cada quadro); false = usa a folha inteira, sem nivelar. Ausente = regra antiga (por nome/tipo).
+	var sem_bordas: bool = false
+	if m.has("sem_bordas"):
+		sem_bordas = bool(m["sem_bordas"])
+		if sem_bordas:
+			_nivelar_pes(frames, sids, vazios, true)
+	elif NIVELA_PES.has(nome) or ((tipo_m == "Padrao" or tipo_m == "Golpes") and not no_ar):
 		_nivelar_pes(frames, sids, vazios)
 	var nivel: String = str(m.get("nivel", "mid"))
 	if not ["mid", "low", "overhead"].has(nivel):
@@ -561,4 +598,6 @@ static func _move(nome: String, m: Dictionary, arquivos: Dictionary, tamanhos: D
 		"derivado": der,
 		"magia": bool(m.get("magia", false)),
 		"ancora": anc,
+		"sem_bordas": sem_bordas,
+		"desloc": _desloc(m.get("deslocamentos", []), mapa),
 	}

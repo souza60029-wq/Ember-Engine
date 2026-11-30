@@ -11,6 +11,7 @@ signal idioma_mudou
 signal debug_mudou(ligado: bool)
 signal mapa_mudou
 signal hud_mudou
+signal video_mudou
 signal audio_mudou
 signal camadas_debug_pedido
 
@@ -21,6 +22,7 @@ const INTERVALO_CHECAGEM := 0.5
 const LIMIAR_ANALOGICO := 0.5
 const ROTACOES := ["automatica", "paisagem", "invertida"]
 const HUD_MODOS := ["desligado", "retangulo", "quadrado"]
+const FILTROS_VIDEO := ["nitido", "suave", "nenhum"]
 # Botões do controle que podem ser mapeados, e as funções de luta que podem receber.
 const BOTOES_FISICOS := ["A", "B", "X", "Y", "LB", "RB", "LT", "RT"]
 const FUNCOES := ["LP", "LK", "HP", "HK", "BO", "ESQ", ""]
@@ -36,6 +38,8 @@ var debug_fps_camadas := false
 var rotacao := "automatica"
 # HUD do sistema: desligado, retângulo ou quadrado (arrastável). Posição salva.
 var hud_modo := "desligado"
+var filtro_video := "nitido"   # filtro de resolução dos sprites
+var aa_video := false          # anti-serrilhado FXAA
 # Áudio: liga/desliga a música do menu, a música da luta e os sons de luta. Músicas banidas não tocam na luta.
 var musica_menu_ligada := true
 var normalizador_som := true
@@ -186,6 +190,22 @@ func definir_hud(m: String) -> void:
 	hud_mudou.emit()
 
 
+func definir_filtro_video(f: String) -> void:
+	if not FILTROS_VIDEO.has(f) or f == filtro_video:
+		return
+	filtro_video = f
+	_salvar()
+	video_mudou.emit()
+
+
+func definir_aa_video(ligado: bool) -> void:
+	if ligado == aa_video:
+		return
+	aa_video = ligado
+	_salvar()
+	video_mudou.emit()
+
+
 func definir_hud_pos(p: Vector2) -> void:
 	hud_pos = p
 	_salvar()
@@ -324,6 +344,10 @@ func _carregar() -> void:
 	var rot := str(dados.get("rotacao", "automatica"))
 	if ROTACOES.has(rot):
 		rotacao = rot
+	var fv := str(dados.get("filtro_video", "nitido"))
+	if FILTROS_VIDEO.has(fv):
+		filtro_video = fv
+	aa_video = bool(dados.get("aa_video", false))
 	var hm := str(dados.get("hud", "desligado"))
 	if HUD_MODOS.has(hm):
 		hud_modo = hm
@@ -343,4 +367,4 @@ func _carregar() -> void:
 func _salvar() -> void:
 	var f := FileAccess.open(ARQUIVO, FileAccess.WRITE)
 	if f:
-		f.store_string(JSON.stringify({"modo": modo_escolhido, "idioma": idioma, "debug": debug_hitboxes, "fps_camadas": debug_fps_camadas, "rotacao": rotacao, "mus_menu": musica_menu_ligada, "mus_luta": musica_luta_ligada, "sons_luta": sons_luta_ligados, "normalizar": normalizador_som, "banidas": musicas_banidas, "hud": hud_modo, "hud_pos": [hud_pos.x, hud_pos.y], "mapas": {"1": mapas[1], "2": mapas[2]}}))
+		f.store_string(JSON.stringify({"modo": modo_escolhido, "idioma": idioma, "debug": debug_hitboxes, "fps_camadas": debug_fps_camadas, "rotacao": rotacao, "mus_menu": musica_menu_ligada, "mus_luta": musica_luta_ligada, "sons_luta": sons_luta_ligados, "normalizar": normalizador_som, "banidas": musicas_banidas, "hud": hud_modo, "filtro_video": filtro_video, "aa_video": aa_video, "hud_pos": [hud_pos.x, hud_pos.y], "mapas": {"1": mapas[1], "2": mapas[2]}}))

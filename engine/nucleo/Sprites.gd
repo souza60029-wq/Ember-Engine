@@ -4,6 +4,8 @@ extends RefCounted
 # Os sprites devem estar virados para a direita; o motor espelha quando preciso.
 
 static var _cache: Dictionary = {}
+# Transformação base do desenho (a câmera da luta). Sprites.desenhar compõe com ela.
+static var base: Transform2D = Transform2D.IDENTITY
 
 
 static func textura(caminho: String) -> Texture2D:
@@ -38,6 +40,6 @@ static func desenhar(canvas: CanvasItem, tex: Texture2D, pos: Vector2, direita: 
 	if tex == null:
 		return
 	var tam: Vector2 = tex.get_size()
-	canvas.draw_set_transform(pos, 0.0, Vector2((1.0 if direita else -1.0) * esc, esc))
+	canvas.draw_set_transform_matrix(base * Transform2D(0.0, Vector2((1.0 if direita else -1.0) * esc, esc), 0.0, pos))
 	canvas.draw_texture(tex, Vector2(-tam.x * 0.5, -tam.y), cor)
-	canvas.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	canvas.draw_set_transform_matrix(base)

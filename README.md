@@ -63,3 +63,9 @@ corte de fase e Pulse, dano em % da vida, bloco `hit`, propriedades do golpe (`w
 `imposing`, `no_recovery`, `queda`), condições com janela de frames, repetições (`trechos`, `travar_em`) e sons.
 Todas as barras valem 100. O jogo é só 16:9 deitado.
 Tamanho dos personagens: `EmberForge.ALTURA_ALVO` (arquivos .ember) e `Personagem.TAMANHO_GERAL` (formato antigo).
+
+## Câmera, cenário e vídeo
+
+- A luta usa câmera dinâmica: segue o meio dos dois e dá zoom conforme a distância (`Combate.ZOOM_MIN/ZOOM_MAX`, velocidades `CAM_*`). O modo Treino abre na sala de treino, parte 2 (`cenarios/sala_treino/`, 960x180 ampliada 3x).
+- Tamanho dos personagens: `Combate.TAMANHO` (1.25 = 25% maiores que o tamanho antigo). Chão: `Combate.CHAO_Y`. Limites do palco: `Combate.LIMITE_ESQ/DIR`.
+- Configurações > Vídeo: filtro de resolução dos sprites (Nítido, Suave, Nenhum) e anti-serrilhado FXAA (`engine/video/`).

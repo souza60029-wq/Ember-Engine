@@ -4,28 +4,48 @@ extends RefCounted
 # Tempos em ticks (60 por segundo), distâncias em px (a tela é 960 x 540), velocidades em px/s.
 # Todas as barras valem 100: vida, defesa (guarda), Pulse e especial.
 
+# TAMANHO DOS PERSONAGENS na luta. 1.0 = tamanho antigo (240 px de altura); 1.25 = 25% maiores.
+# Mude só este número: velocidades, gravidade e distâncias em px escalam junto. O que já vem do .ember
+# (altura e avanço dos pulos, boxes, bloco hit, config) é em px do sprite e escala sozinho.
+const TAMANHO: float = 1.25
+const ALTURA_BASE: float = 240.0   # altura do primeiro quadro de "parado" com TAMANHO = 1.0
+
 
 # Pulos (altura, ticks no ar e avanço vêm do .ember; estes valem para personagens sem "pulos")
-const GRAVIDADE: float = 2300.0 * 1.25
-const VEL_NORMAL_ALTO: float = -1090.0
-const VEL_NORMAL_BAIXO: float = -800.0
-const VEL_SOMBRA_ALTO: float = -1360.0
-const VEL_SOMBRA_BAIXO: float = -1000.0
+const GRAVIDADE: float = 2300.0 * 1.25 * TAMANHO
+const VEL_NORMAL_ALTO: float = -1090.0 * TAMANHO
+const VEL_NORMAL_BAIXO: float = -800.0 * TAMANHO
+const VEL_SOMBRA_ALTO: float = -1360.0 * TAMANHO
+const VEL_SOMBRA_BAIXO: float = -1000.0 * TAMANHO
 const DECOLAGEM_NORMAL: int = 4
 const DECOLAGEM_SOMBRA: int = 2
 const JANELA_PULO_SOMBRA: int = 6
 const DIRECAO_SALTO_MIN: float = 0.3
 
 # Movimento e palco
-const VEL_ANDAR: float = 400.0
-const CHAO_Y: float = 480.0
-const LIMITE_ESQ: float = 90.0
-const LIMITE_DIR: float = 870.0
-const TELA_LARGURA: float = 960.0
+const VEL_ANDAR: float = 400.0 * TAMANHO
+
+# Cenário: a sala de treino tem 960x180 por parte, ampliada 3x (2880 x 540). O pé dos lutadores fica em
+# CHAO_Y (498 de 540: chão 30% menor que o antigo, que era 480).
+const LARGURA_CENARIO: float = 2880.0
+const CHAO_Y: float = 498.0
+const LIMITE_ESQ: float = 200.0
+const LIMITE_DIR: float = 2680.0
+const ZONA_PAREDE: float = 400.0   # a menos disso da parede o Blow Off arremessa contra ela
+
+# Câmera de luta: acompanha o meio dos dois e dá zoom conforme a distância entre eles.
+const ZOOM_MIN: float = 1.0        # longe: a tela inteira (960 de largura)
+const ZOOM_MAX: float = 1.3        # perto: aproxima
+const CAM_MARGEM: float = 190.0    # folga de cada lado ao enquadrar os dois
+const CAM_POS_K: float = 7.0       # quão rápido a câmera segue (maior = mais rápido)
+const CAM_ZOOM_K: float = 2.5      # suavização do zoom parado
+const CAM_ZOOM_VEL: float = 0.012  # soma ao zoom: mais rápido quando se aproximam/afastam depressa
+const CAM_ZOOM_K_MAX: float = 9.0
+const MARGEM_TELA: float = 110.0   # os lutadores não saem da tela: margem de cada lado
 
 # Blow Off e arremessos
 const ARREMESSO_FRAMES: int = 36
-const ARREMESSO_DISTANCIA: float = 280.0
+const ARREMESSO_DISTANCIA: float = 280.0 * TAMANHO
 
 # Reações ao acerto
 const HITSTUN: int = 18
@@ -39,7 +59,7 @@ const STUN_FRAMES: int = 90
 
 # Esquiva
 const ESQUIVA_FRAMES: int = 22
-const ESQUIVA_VEL: float = 520.0
+const ESQUIVA_VEL: float = 520.0 * TAMANHO
 const ESQUIVA_RECARGA: int = 20
 const CUSTO_LEVANTAR: float = 5.0
 
@@ -71,13 +91,13 @@ const CUSTO_GUARD_CANCEL: float = 10.0
 
 # Movimentos com input do arquivo
 const VEL_ANDAR_COSTAS: float = 0.5      # fração da VEL_ANDAR ao andar para trás
-const VEL_CORRER: float = 640.0          # correndo (comando [6,6] do arquivo)
+const VEL_CORRER: float = 640.0 * TAMANHO          # correndo (comando [6,6] do arquivo)
 
 # Stun por dano: quem sofre este % de vida sem causar nenhum dano ao adversário fica atordoado
 const STUN_DANO_PCT: float = 25.0
 
 # Quick recovery: ESQ ao cair, com o corpo até esta altura (px acima do chão, altura da canela), faz roll_back
-const ALTURA_CANELA: float = 60.0
+const ALTURA_CANELA: float = 60.0 * TAMANHO
 const ROLL_BACK_FRAMES: int = 22
 
 # "Próximo sprite se...": tempo máximo (ticks) que um frame espera o evento antes de seguir sozinho

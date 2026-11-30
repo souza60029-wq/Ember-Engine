@@ -7,9 +7,11 @@ extends Node2D
 const Caixa = preload("res://engine/nucleo/Caixa.gd")
 const Personagem = preload("res://engine/nucleo/Personagem.gd")
 const Barra = preload("res://engine/nucleo/Barra.gd")
+const Combate = preload("res://engine/nucleo/Combate.gd")
 const Formato = preload("res://engine/formato/Formato.gd")
 const Sprites = preload("res://engine/nucleo/Sprites.gd")
 
+const CENARIO_TREINO := "res://cenarios/sala_treino/sala_treino_parte2.png"   # 960x180, ampliada 3x
 const PERSONAGEM_INICIAL := "res://personagens/boneco_treino_1/personagem.json"
 const VIEW_W := 960.0
 const VIEW_H := 540.0
@@ -63,6 +65,10 @@ var toques := {}
 var mask1 := {}
 var mask2 := {}
 var ko_t := 0
+var _cenario: Texture2D = null      # fundo do modo (treino: sala de treino, parte 2)
+var _cam_x: float = Combate.LARGURA_CENARIO * 0.5   # centro da câmera no mundo
+var _cam_zoom: float = 1.0
+var _dist_ant: float = 0.0          # distância entre os lutadores no tick anterior
 
 # ---------- Ciclo de vida ----------
 
@@ -72,8 +78,34 @@ func _init() -> void:
 
 func _ready() -> void:
 	_carregar_lutadores()
+	_carregar_cenario()
+	_precarregar(dados1, pasta1)
+	_precarregar(dados2, pasta2)
+	_aplicar_video()
+	get_node("/root/Video").mudou.connect(_aplicar_video)
 	_tocar_tema()
 	_reiniciar_luta()
+
+
+func _aplicar_video() -> void:
+	get_node("/root/Video").aplicar(self)
+
+
+# O cenário vem do modo escolhido no menu (treino: sala de treino, parte 2). Sem imagem: fundo liso.
+func _carregar_cenario() -> void:
+	var modo: String = str(get_node("/root/Navegacao").modo_luta) if has_node("/root/Navegacao") else "treino"
+	_cenario = Sprites.textura(CENARIO_TREINO) if modo == "treino" else null
+
+
+# Carrega todas as imagens do personagem antes da luta, para não travar na primeira vez que aparecem.
+func _precarregar(dados: Dictionary, pasta: String) -> void:
+	var moves: Dictionary = (dados.get("forge", {}) as Dictionary).get("moves", {})
+	for nome in moves.keys():
+		for fr in (moves[nome] as Dictionary).get("frames", []):
+			Sprites.textura(pasta + str(fr["sprite"]))
+			var mg: Variant = fr.get("magia", null)
+			if typeof(mg) == TYPE_DICTIONARY:
+				Sprites.textura(pasta + str(mg["sprite"]))
 
 func _process(_delta: float) -> void:
 	queue_redraw()
@@ -85,7 +117,11 @@ func _physics_process(_delta: float) -> void:
 	_proximidade()
 	_resolver_combate(p1, p2)
 	_resolver_combate(p2, p1)
+	_resolver_agarrao(p1, p2)
+	_resolver_agarrao(p2, p1)
 	_separar_corpos()
+	_atualizar_camera()
+	_limitar_pela_tela()
 	_tocar_eventos(p1, id1)
 	_tocar_eventos(p2, id2)
 	_passo_projeteis()
@@ -345,7 +381,7 @@ func _passo_projeteis_forge() -> void:
 			pj["desloc"] = (pj["desloc"] as Vector2) + Vector2(float(pj["vx"]) * float(pj["frente"]), float(pj["vy"])) * DT
 		var n: int = (pj["cron"] as Array).size()
 		var ox: float = (pj["origem"] as Vector2).x + (pj["desloc"] as Vector2).x
-		var fim: bool = ox < -140.0 or ox > 1100.0
+		var fim: bool = ox < -140.0 or ox > Combate.LARGURA_CENARIO + 140.0
 		if modo == "fica" and int(pj["t"]) > int(pj.get("dur", 90)):
 			fim = true
 		if modo == "some" and int(pj["t"]) > n:
@@ -390,7 +426,7 @@ func _passo_projeteis() -> void:
 		var dono = pj["dono"]
 		var alvo = dono.oponente
 		var r := Rect2((pj["pos"] as Vector2) - (pj["tam"] as Vector2) * 0.5, pj["tam"])
-		var fora: bool = r.end.x < -80.0 or r.position.x > 1040.0
+		var fora: bool = r.end.x < -80.0 or r.position.x > Combate.LARGURA_CENARIO + 80.0
 		var g: Dictionary = pj["golpe"]
 		if int(pj["vida"]) > 0 and not fora:
 			if _alguma_colide([r], alvo.hurt_rects()):
@@ -578,8 +614,12 @@ func _mascara_vazia() -> Dictionary:
 # ---------- Combate ----------
 
 func _reiniciar_luta() -> void:
-	p1.resetar(200.0, true)
-	p2.resetar(720.0, false)
+	var centro: float = Combate.LARGURA_CENARIO * 0.5
+	p1.resetar(centro - 170.0, true)
+	p2.resetar(centro + 170.0, false)
+	_cam_x = centro
+	_dist_ant = 340.0
+	_cam_zoom = _zoom_alvo(340.0)
 	p1.oponente = p2
 	p2.oponente = p1
 	mask1 = _mascara_vazia()
@@ -599,6 +639,25 @@ func _resolver_combate(atk, dfn) -> void:
 		return
 	atk.golpe_acertou = true
 	_aplicar_acerto(atk, dfn, g, res)
+	if res == "acerto" or res == "bloqueio":
+		atk.iniciar_recuo(res)
+
+# Agarrão: a throwbox (quadro "active") pega se tocar o corpo (pushbox) do oponente que está no
+# chão e não está em esquiva, caído, levantando, em parry ou KO. Agarrão ignora bloqueio e causa o
+# dano/hit do próprio golpe como um acerto normal.
+func _resolver_agarrao(atk, dfn) -> void:
+	if atk.golpe_acertou:
+		return
+	var tb: Array = atk.throw_rects()
+	if tb.is_empty() or dfn.no_chao:
+		return
+	if dfn.estado in [Personagem.Estado.ESQUIVANDO, Personagem.Estado.LEVANTANDO, Personagem.Estado.CAIDO, Personagem.Estado.PARRY, Personagem.Estado.KO]:
+		return
+	if not _alguma_colide(tb, [dfn.corpo_rect()]):
+		return
+	atk.golpe_acertou = true
+	_aplicar_acerto(atk, dfn, atk.golpe_atual, "acerto")
+	atk.iniciar_recuo("acerto")
 
 # Resultado de um golpe (ou magia) que encostou no defensor: parry, bloqueio ou dano.
 func _aplicar_acerto(atk, dfn, g: Dictionary, res: String) -> void:
@@ -644,27 +703,79 @@ func _expirar_combo(atk, dfn) -> void:
 		atk.combo = 0
 		dfn.dano_combo = 0.0
 
+# Pushbox: os corpos (pushbox de cada quadro) não se atravessam. Se um está na parede, o outro leva o resto
+# do empurrão. Pulo por cima passa (as caixas não se tocam na vertical) e a esquiva atravessa.
 func _separar_corpos() -> void:
-	if p1.no_chao or p2.no_chao:
-		return
-	# Durante a esquiva o corpo atravessa o oponente.
 	if p1.estado == Personagem.Estado.ESQUIVANDO or p2.estado == Personagem.Estado.ESQUIVANDO:
 		return
-	var d: float = p2.pos.x - p1.pos.x
-	var falta: float = (p1.largura_corpo() + p2.largura_corpo()) * 0.5 - absf(d)
+	var a: Rect2 = p1.corpo_rect()
+	var b: Rect2 = p2.corpo_rect()
+	if not a.intersects(b):
+		return
+	var a_esq: bool = a.position.x + a.size.x * 0.5 <= b.position.x + b.size.x * 0.5
+	var falta: float = (a.end.x - b.position.x) if a_esq else (b.end.x - a.position.x)
 	if falta <= 0.0:
 		return
-	var s: float = 1.0 if d >= 0.0 else -1.0
-	var metade: float = falta * 0.5
-	p1.pos = Vector2(clampf(p1.pos.x - s * metade, Personagem.LIMITE_ESQ, Personagem.LIMITE_DIR), p1.pos.y)
-	p2.pos = Vector2(clampf(p2.pos.x + s * metade, Personagem.LIMITE_ESQ, Personagem.LIMITE_DIR), p2.pos.y)
+	var s: float = 1.0 if a_esq else -1.0
+	var n1: float = clampf(p1.pos.x - s * falta * 0.5, Combate.LIMITE_ESQ, Combate.LIMITE_DIR)
+	var sobra1: float = (p1.pos.x - s * falta * 0.5) - n1
+	var n2: float = clampf(p2.pos.x + s * falta * 0.5 - sobra1, Combate.LIMITE_ESQ, Combate.LIMITE_DIR)
+	var sobra2: float = (p2.pos.x + s * falta * 0.5 - sobra1) - n2
+	p1.pos = Vector2(clampf(n1 - sobra2, Combate.LIMITE_ESQ, Combate.LIMITE_DIR), p1.pos.y)
+	p2.pos = Vector2(n2, p2.pos.y)
+
+
+# ---------- Câmera de luta ----------
+
+# Zoom para enquadrar os dois: de ZOOM_MIN (longe, tela cheia) a ZOOM_MAX (perto).
+func _zoom_alvo(dist: float) -> float:
+	return clampf(VIEW_W / (dist + 2.0 * Combate.CAM_MARGEM), Combate.ZOOM_MIN, Combate.ZOOM_MAX)
+
+
+# Segue o meio dos dois e ajusta o zoom com suavidade. A velocidade do zoom cresce com a rapidez com que
+# eles se aproximam ou se afastam.
+func _atualizar_camera() -> void:
+	var dist: float = absf(p1.pos.x - p2.pos.x)
+	var rapidez: float = absf(dist - _dist_ant) / DT
+	_dist_ant = dist
+	var k_zoom: float = minf(Combate.CAM_ZOOM_K + rapidez * Combate.CAM_ZOOM_VEL, Combate.CAM_ZOOM_K_MAX)
+	_cam_zoom += (_zoom_alvo(dist) - _cam_zoom) * (1.0 - exp(-k_zoom * DT))
+	var meio: float = (p1.pos.x + p2.pos.x) * 0.5
+	_cam_x += (meio - _cam_x) * (1.0 - exp(-Combate.CAM_POS_K * DT))
+	var meia: float = VIEW_W / _cam_zoom * 0.5
+	_cam_x = clampf(_cam_x, meia, Combate.LARGURA_CENARIO - meia)
+
+
+# Canto de cima e à esquerda da área vista, no mundo. A base da tela fica presa à base do cenário.
+func _cam_canto() -> Vector2:
+	return Vector2(_cam_x - VIEW_W / _cam_zoom * 0.5, VIEW_H * (1.0 - 1.0 / _cam_zoom))
+
+
+func _xform_camera() -> Transform2D:
+	return Transform2D(Vector2(_cam_zoom, 0.0), Vector2(0.0, _cam_zoom), -_cam_canto() * _cam_zoom)
+
+
+# Os lutadores não saem da tela: ficam a MARGEM_TELA das bordas do que a câmera mostra.
+func _limitar_pela_tela() -> void:
+	var esq: float = _cam_canto().x + Combate.MARGEM_TELA / _cam_zoom
+	var dir: float = _cam_canto().x + VIEW_W / _cam_zoom - Combate.MARGEM_TELA / _cam_zoom
+	for p in [p1, p2]:
+		p.pos = Vector2(clampf(p.pos.x, esq, dir), p.pos.y)
+
 
 # ---------- Desenho ----------
 
 func _draw() -> void:
+	# O mundo (cenário e lutadores) passa pela câmera; o HUD e os controles ficam fixos na tela.
+	Sprites.base = _xform_camera()
+	draw_set_transform_matrix(Sprites.base)
 	_desenhar_luta()
+	Sprites.base = Transform2D.IDENTITY
+	draw_set_transform_matrix(Transform2D.IDENTITY)
 	_desenhar_hud()
 	_desenhar_controles()
+	if aviso != "":
+		_texto(aviso, Vector2(20.0, 520.0), 12, Color(1.0, 0.8, 0.5))
 
 func _texto(s: String, pos: Vector2, tam: int = 14, cor: Color = Color.WHITE) -> void:
 	draw_string(ThemeDB.fallback_font, pos, s, HORIZONTAL_ALIGNMENT_LEFT, -1.0, tam, cor)
@@ -681,9 +792,12 @@ func _botao(r: Rect2, s: String, ativo: bool = false) -> void:
 	_texto_c(r, s, 13)
 
 func _desenhar_luta() -> void:
-	draw_rect(Rect2(0.0, 0.0, VIEW_W, VIEW_H), Color(0.09, 0.09, 0.12))
-	draw_rect(Rect2(0.0, Personagem.CHAO_Y, VIEW_W, VIEW_H - Personagem.CHAO_Y), Color(0.18, 0.16, 0.2))
-	draw_line(Vector2(0.0, Personagem.CHAO_Y), Vector2(VIEW_W, Personagem.CHAO_Y), Color(0.5, 0.5, 0.6), 2.0)
+	if _cenario != null:
+		draw_texture_rect(_cenario, Rect2(0.0, 0.0, Combate.LARGURA_CENARIO, VIEW_H), false)
+	else:
+		draw_rect(Rect2(0.0, 0.0, Combate.LARGURA_CENARIO, VIEW_H), Color(0.09, 0.09, 0.12))
+		draw_rect(Rect2(0.0, Combate.CHAO_Y, Combate.LARGURA_CENARIO, VIEW_H - Combate.CHAO_Y), Color(0.18, 0.16, 0.2))
+		draw_line(Vector2(0.0, Combate.CHAO_Y), Vector2(Combate.LARGURA_CENARIO, Combate.CHAO_Y), Color(0.5, 0.5, 0.6), 2.0)
 	_desenhar_rastros()
 	_desenhar_personagem(p1, Color(0.3, 0.6, 1.0), dados1, pasta1)
 	_desenhar_personagem(p2, Color(1.0, 0.45, 0.2), dados2, pasta2)
@@ -691,8 +805,6 @@ func _desenhar_luta() -> void:
 	if _debug():
 		_desenhar_debug(p1)
 		_desenhar_debug(p2)
-	if aviso != "":
-		_texto(aviso, Vector2(20.0, 520.0), 12, Color(1.0, 0.8, 0.5))
 
 func _debug() -> bool:
 	return has_node("/root/Config") and bool(get_node("/root/Config").debug_hitboxes)

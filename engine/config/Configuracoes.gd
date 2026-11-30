@@ -13,10 +13,10 @@ const Glifos = preload("res://engine/nucleo/Glifos.gd")
 
 const VIEW_W := 960.0
 const VIEW_H := 540.0
-const CATS := ["cfg_jogo", "cfg_tela", "cfg_controles", "cfg_musica", "cfg_aba_debug"]
+const CATS := ["cfg_jogo", "cfg_tela", "cfg_video", "cfg_controles", "cfg_musica", "cfg_aba_debug"]
 const VIS_SUB: int = 9
 const MODULO_DEBUG := "res://engine/debug/DebugCamadas.gd"
-const R_CATS := Rect2(28.0, 104.0, 220.0, 300.0)
+const R_CATS := Rect2(28.0, 104.0, 220.0, 350.0)
 const R_PAINEL := Rect2(268.0, 104.0, 664.0, 372.0)
 const ALT_CAT := 58.0
 const ALT_LINHA := 46.0
@@ -95,18 +95,21 @@ func _linhas() -> Array:
 			r.append({"id": "rotacao", "tipo": "escolha", "rotulo": _t("opt_rotacao"), "valor": _t("rot_" + str(cfg.rotacao))})
 			r.append({"id": "hud", "tipo": "escolha", "rotulo": _t("opt_hud"), "valor": _t("hud_" + str(cfg.hud_modo))})
 		2:
+			r.append({"id": "filtro_video", "tipo": "escolha", "rotulo": _t("opt_filtro_video"), "valor": _t("filtro_" + str(cfg.filtro_video))})
+			r.append({"id": "aa_video", "tipo": "escolha", "rotulo": _t("opt_aa_video"), "valor": _lig(bool(cfg.aa_video))})
+		3:
 			r.append({"id": "modo", "tipo": "escolha", "rotulo": _t("opt_modo_entrada"), "valor": _t("modo_" + str(cfg.modo_escolhido))})
 			var nome: String = str(cfg.controle_nome) if bool(cfg.controle_conectado) else "-"
 			r.append({"id": "info", "tipo": "info", "rotulo": _t("ctrl_nome"), "valor": nome})
 			r.append({"id": "mapa1", "tipo": "acao", "rotulo": _t("opt_mapa_p1"), "valor": ""})
 			r.append({"id": "mapa2", "tipo": "acao", "rotulo": _t("opt_mapa_p2"), "valor": ""})
-		3:
+		4:
 			r.append({"id": "mus_menu", "tipo": "escolha", "rotulo": _t("opt_mus_menu"), "valor": _lig(bool(cfg.musica_menu_ligada))})
 			r.append({"id": "mus_luta", "tipo": "escolha", "rotulo": _t("opt_mus_luta"), "valor": _lig(bool(cfg.musica_luta_ligada))})
 			r.append({"id": "sons_luta", "tipo": "escolha", "rotulo": _t("opt_sons_luta"), "valor": _lig(bool(cfg.sons_luta_ligados))})
 			r.append({"id": "normalizar", "tipo": "escolha", "rotulo": _t("opt_normalizar"), "valor": _lig(bool(cfg.normalizador_som))})
 			r.append({"id": "mus_banidas", "tipo": "acao", "rotulo": _t("opt_mus_banidas"), "valor": ""})
-		4:
+		5:
 			r.append({"id": "debug", "tipo": "escolha", "rotulo": _t("opt_debug"), "valor": _lig(bool(cfg.debug_hitboxes))})
 			r.append({"id": "fps_camadas", "tipo": "escolha", "rotulo": _t("opt_fps_camadas"), "valor": _lig(bool(cfg.debug_fps_camadas))})
 			# Editor de camadas (aparece só se a pasta engine/debug/ existir; apague-a na versão final).
@@ -159,6 +162,10 @@ func _mudar(d: int, dev: int) -> void:
 			cfg.definir_rotacao(_ciclo(cfg.ROTACOES, str(cfg.rotacao), d))
 		"hud":
 			cfg.definir_hud(_ciclo(cfg.HUD_MODOS, str(cfg.hud_modo), d))
+		"filtro_video":
+			cfg.definir_filtro_video(_ciclo(cfg.FILTROS_VIDEO, str(cfg.filtro_video), d))
+		"aa_video":
+			cfg.definir_aa_video(not bool(cfg.aa_video))
 		"modo":
 			cfg.definir_modo(_ciclo(cfg.MODOS, str(cfg.modo_escolhido), d))
 		"mus_menu":

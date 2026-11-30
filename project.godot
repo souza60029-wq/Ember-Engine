@@ -11,6 +11,7 @@ config/features=PackedStringArray("4.2")
 [autoload]
 
 Config="*res://engine/config/Config.gd"
+Video="*res://engine/video/Video.gd"
 Textos="*res://engine/config/Textos.gd"
 Audio="*res://engine/sons/Audio.gd"
 Navegacao="*res://engine/navegacao/Navegacao.gd"

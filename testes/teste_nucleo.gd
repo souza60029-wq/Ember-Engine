@@ -31,6 +31,8 @@ func _init() -> void:
 	_testar_forge_v2()
 	_testar_ajustes_combate()
 	_testar_charge_e_config()
+	_testar_luta_camera_pushbox()
+	_testar_deslocamento_e_bordas()
 	print("Resultado: %d ok, %d falha(s)" % [passou, falhas])
 	quit(1 if falhas > 0 else 0)
 
@@ -657,3 +659,43 @@ func _testar_charge_e_config() -> void:
 	e.atualizar(Vector2.ZERO, _sem_botoes())
 	e.atualizar(Vector2(-1, 0), _sem_botoes())
 	_checar("4, solta, 4: backdash de 20 ticks sem segurar", e.estado == Personagem.Estado.ESQUIVANDO and e.duracao == 20)
+
+
+func _testar_luta_camera_pushbox() -> void:
+	print("Pushbox, câmera e cenário")
+	var luta = load("res://engine/luta/Luta.gd").new()
+	luta.p1.resetar(1400.0, true)
+	luta.p2.resetar(1410.0, false)
+	luta._separar_corpos()
+	_checar("pushbox: os corpos não ficam sobrepostos", not luta.p1.corpo_rect().intersects(luta.p2.corpo_rect()))
+	luta.p1.resetar(Combate.LIMITE_ESQ, true)
+	luta.p2.resetar(Combate.LIMITE_ESQ + 5.0, false)
+	luta._separar_corpos()
+	_checar("pushbox na parede: um fica na parede e o outro leva o empurrão", absf(luta.p1.pos.x - Combate.LIMITE_ESQ) < 0.01 and not luta.p1.corpo_rect().intersects(luta.p2.corpo_rect()))
+	luta.p1.resetar(1400.0, true)
+	luta.p2.resetar(1400.0, false)
+	luta.p2.pos = Vector2(1400.0, Combate.CHAO_Y - 600.0)
+	luta._separar_corpos()
+	_checar("pulo por cima: sem contato na vertical, não empurra", absf(luta.p1.pos.x - 1400.0) < 0.01)
+	_checar("câmera: perto aproxima (zoom máximo)", absf(luta._zoom_alvo(100.0) - Combate.ZOOM_MAX) < 0.001)
+	_checar("câmera: longe volta para a tela cheia (zoom mínimo)", absf(luta._zoom_alvo(900.0) - Combate.ZOOM_MIN) < 0.001)
+	_checar("chão 30% menor que o antigo (60 px -> 42 px)", absf((540.0 - Combate.CHAO_Y) - 42.0) < 0.001)
+	luta.free()
+
+
+func _testar_deslocamento_e_bordas() -> void:
+	print("Deslocamento e sem_bordas (Forge)")
+	var mapa := {0: 0, 1: 1, 2: 2}
+	var d: Dictionary = EmberForge._desloc([
+		{"k": "quadros", "de": 1, "ate": 0, "dist_px": 24},
+		{"k": "ao_acertar", "recuo_px": 20, "ticks": 8},
+		{"k": "ao_bloquear", "recuo_px": 30, "ticks": 10},
+		{"k": "quadros", "de": 2, "ate": 2, "dist_px": 0}], mapa)
+	_checar("deslocamento: quadros (de/ate invertidos corrigidos, dist 0 ignorada)", (d["quadros"] as Array).size() == 1 and int(d["quadros"][0]["de"]) == 0 and int(d["quadros"][0]["ate"]) == 1)
+	_checar("deslocamento: recuo ao acertar e ao bloquear", int(d["ao_acertar"]["ticks"]) == 8 and absf(float(d["ao_bloquear"]["recuo_px"]) - 30.0) < 0.01)
+	_checar("deslocamento ausente: tudo zerado", (EmberForge._desloc([], mapa)["quadros"] as Array).is_empty() and int(EmberForge._desloc(null, mapa)["ao_acertar"]["ticks"]) == 0)
+	var f0 := {"boxes": {"hurtbox": [[0, 10, 4, 4]]}, "magia": null}
+	var f1 := {"boxes": {"hurtbox": [[0, 10, 4, 4]]}, "magia": null}
+	var fr: Array = [f0, f1]
+	EmberForge._nivelar_pes(fr, ["a", "b"], {"a": 6, "b": 6}, true)
+	_checar("sem_bordas: cada quadro desce o próprio espaço vazio (referência = chão)", int(f0.get("dy", 0)) == 6 and int(f1.get("dy", 0)) == 6 and int(f0["boxes"]["hurtbox"][0][1]) == 16)
