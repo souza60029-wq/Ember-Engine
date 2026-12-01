@@ -659,6 +659,14 @@ func _testar_charge_e_config() -> void:
 	e.atualizar(Vector2.ZERO, _sem_botoes())
 	e.atualizar(Vector2(-1, 0), _sem_botoes())
 	_checar("4, solta, 4: backdash de 20 ticks sem segurar", e.estado == Personagem.Estado.ESQUIVANDO and e.duracao == 20)
+	_checar("esquiva para trás usa a animação roll_back", e.nome_move() == "roll_back")
+	var anim := Personagem.new()
+	var moves := {"backdash": {"frames": [{"sprite": "backdash.png"}]},
+		"roll_back": {"frames": [{"sprite": "roll_back.png"}]}, "roll": {"frames": [{"sprite": "roll.png"}]}}
+	anim.definir_forge({"moves": moves}, 1.0)
+	_checar("roll_back prioriza sua animação quando existe", anim.move_resolvido("roll_back") == moves["roll_back"])
+	anim.definir_forge({"moves": {"backdash": moves["backdash"], "roll": moves["roll"]}}, 1.0)
+	_checar("roll_back antigo usa backdash como fallback", anim.move_resolvido("roll_back") == moves["backdash"])
 
 
 func _testar_luta_camera_pushbox() -> void:

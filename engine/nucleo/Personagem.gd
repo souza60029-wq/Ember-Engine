@@ -285,7 +285,7 @@ func nome_move() -> String:
 		Estado.LEVANTANDO:
 			return "roll_back" if _roll_back else "levantando_frente"
 		Estado.ESQUIVANDO:
-			return "backdash" if esquiva_dir * frente < 0.0 else "roll"
+			return "roll_back" if esquiva_dir * frente < 0.0 else "roll"
 		Estado.PARRY:
 			return "parry"
 		Estado.GUARDA_QUEBRADA:
@@ -311,7 +311,11 @@ func move_resolvido(nome: String) -> Dictionary:
 			cadeia.append("pulando")
 		"andando_costas":
 			cadeia.append("defesa_neutra")
+		"roll_back":
+			cadeia.append("backdash")
+			cadeia.append("roll")
 		"backdash":
+			cadeia.append("roll_back")
 			cadeia.append("roll")
 		"afk":
 			cadeia.append("parado")
