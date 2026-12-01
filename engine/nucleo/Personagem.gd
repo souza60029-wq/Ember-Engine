@@ -171,6 +171,7 @@ var parry_trava: int = 0
 var parry_aviso: int = 0
 var guarda_aviso: int = 0
 var esquiva_dir: float = 1.0
+var _esq_backdash: bool = false
 var esquiva_trava: int = 0
 var reacao: String = "alto"
 var relogio: int = 0
@@ -285,6 +286,8 @@ func nome_move() -> String:
 		Estado.LEVANTANDO:
 			return "roll_back" if _roll_back else "levantando_frente"
 		Estado.ESQUIVANDO:
+			if _esq_backdash:
+				return "backdash"
 			return "roll_back" if esquiva_dir * frente < 0.0 else "roll"
 		Estado.PARRY:
 			return "parry"
@@ -1001,6 +1004,7 @@ func resetar(x: float, olhando_direita: bool) -> void:
 	parry_aviso = 0
 	guarda_aviso = 0
 	esquiva_dir = 1.0
+	_esq_backdash = false
 	esquiva_trava = 0
 	reacao = "alto"
 	relogio = 0
@@ -1142,7 +1146,7 @@ func _estado_livre(dir: Vector2, apertados: Dictionary, atras: bool, cima: bool)
 			var bd: Dictionary = _cfg("backdash")
 			# Backdash: 4, solta, 4 dentro da janela (config). Sem config, usa o input [4,4] do move.
 			if (_toque_duplo(4, int(bd["janela"])) if not bd.is_empty() else _entrada_mov("backdash", [4, 4])):
-				_iniciar_esquiva(Vector2(-1.0 if direita else 1.0, 0.0))
+				_iniciar_esquiva(Vector2(-1.0 if direita else 1.0, 0.0), true)
 				return
 		if not no_chao and not _correndo:
 			var cr: Dictionary = _cfg("corrida")
@@ -1287,6 +1291,11 @@ func _processar_ataque(apertados: Dictionary) -> void:
 		vel.x = 0.0
 	_aplicar_deslocamento()
 	_tentar_encadear(apertados)
+
+
+# A esquiva pelo botão ESQ é invulnerável e atravessa; o backdash não tem essas propriedades.
+func esquivando_invulneravel() -> bool:
+	return estado == Estado.ESQUIVANDO and not _esq_backdash
 
 
 func _limpar_deslocamento() -> void:
@@ -1530,11 +1539,12 @@ func _processar_decolagem(dir: Vector2) -> void:
 	duracao = 0
 
 
-func _iniciar_esquiva(dir: Vector2) -> void:
+func _iniciar_esquiva(dir: Vector2, backdash: bool = false) -> void:
 	var frente: float = 1.0 if direita else -1.0
 	esquiva_dir = -frente if dir.x * frente < -0.5 else frente
-	# Backdash e roll: distância total (px do sprite x escala) e duração vêm da config do .ember.
-	var cfg: Dictionary = _cfg("backdash" if esquiva_dir * frente < 0.0 else "roll")
+	_esq_backdash = backdash
+	# Backdash usa sua configuração; esquiva via ESQ usa roll, para frente e para trás.
+	var cfg: Dictionary = _cfg("backdash" if backdash else "roll")
 	var ticks: int = int(cfg["ticks"]) if not cfg.is_empty() else ESQUIVA_FRAMES
 	_esq_vel = ESQUIVA_VEL if cfg.is_empty() else float(cfg["dist"]) * escala_sprite / (float(ticks) * DT)
 	esquiva_trava = ticks + ESQUIVA_RECARGA
@@ -1669,7 +1679,7 @@ func hitbox_rect() -> Rect2:
 
 
 func resultado_para(g: Dictionary) -> String:
-	if estado == Estado.ESQUIVANDO or estado == Estado.LEVANTANDO or estado == Estado.KO or estado == Estado.PARRY:
+	if esquivando_invulneravel() or estado == Estado.LEVANTANDO or estado == Estado.KO or estado == Estado.PARRY:
 		return "nada"
 	var antichao: bool = g["antichao"]
 	if estado == Estado.CAIDO:

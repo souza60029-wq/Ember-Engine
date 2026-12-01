@@ -212,6 +212,7 @@ func _testar_combate() -> void:
 	esq["ESQ"] = true
 	a.atualizar(Vector2.ZERO, esq)
 	_checar("esquiva não gasta barra", a.barra.valor == 0.0)
+	_checar("ESQ para frente usa roll e é invulnerável", a.nome_move() == "roll" and a.esquivando_invulneravel())
 	for i in range(Personagem.ESQUIVA_FRAMES):
 		a.atualizar(Vector2.ZERO, sem)
 	_checar("esquiva neutra vai para frente", a.pos.x > x0 + 100.0)
@@ -220,6 +221,7 @@ func _testar_combate() -> void:
 	a.pos.x = 400.0
 	# P1 olha para a esquerda (oponente em 240): "trás" é o eixo X positivo.
 	a.atualizar(Vector2(1.0, 0.0), esq)
+	_checar("ESQ para trás usa roll_back e é invulnerável", a.nome_move() == "roll_back" and a.esquivando_invulneravel())
 	for i in range(Personagem.ESQUIVA_FRAMES):
 		a.atualizar(Vector2(1.0, 0.0), sem)
 	_checar("esquiva com trás vai para trás", a.pos.x > 400.0 + 100.0)
@@ -659,7 +661,7 @@ func _testar_charge_e_config() -> void:
 	e.atualizar(Vector2.ZERO, _sem_botoes())
 	e.atualizar(Vector2(-1, 0), _sem_botoes())
 	_checar("4, solta, 4: backdash de 20 ticks sem segurar", e.estado == Personagem.Estado.ESQUIVANDO and e.duracao == 20)
-	_checar("esquiva para trás usa a animação roll_back", e.nome_move() == "roll_back")
+	_checar("backdash usa sua animação e não é invulnerável", e.nome_move() == "backdash" and not e.esquivando_invulneravel())
 	var anim := Personagem.new()
 	var moves := {"backdash": {"frames": [{"sprite": "backdash.png"}]},
 		"roll_back": {"frames": [{"sprite": "roll_back.png"}]}, "roll": {"frames": [{"sprite": "roll.png"}]}}
@@ -667,6 +669,19 @@ func _testar_charge_e_config() -> void:
 	_checar("roll_back prioriza sua animação quando existe", anim.move_resolvido("roll_back") == moves["roll_back"])
 	anim.definir_forge({"moves": {"backdash": moves["backdash"], "roll": moves["roll"]}}, 1.0)
 	_checar("roll_back antigo usa backdash como fallback", anim.move_resolvido("roll_back") == moves["backdash"])
+	var btn_esq := _sem_botoes()
+	btn_esq["ESQ"] = true
+	var esquiva := Personagem.new()
+	esquiva.resetar(300.0, true)
+	esquiva.direita = false
+	esquiva.atualizar(Vector2(1.0, 0.0), btn_esq)
+	_checar("ESQ para trás seleciona roll_back", esquiva.nome_move() == "roll_back" and esquiva.esquivando_invulneravel())
+	var esquiva_frente := Personagem.new()
+	esquiva_frente.resetar(300.0, true)
+	esquiva_frente.direita = false
+	esquiva_frente.atualizar(Vector2(-1.0, 0.0), btn_esq)
+	_checar("ESQ para frente seleciona roll", esquiva_frente.nome_move() == "roll" and esquiva_frente.esquivando_invulneravel())
+	_checar("backdash de duplo toque é atingível", e.resultado_para(Formato.golpe_base("LP")) != "nada")
 
 
 func _testar_luta_camera_pushbox() -> void:
@@ -676,6 +691,16 @@ func _testar_luta_camera_pushbox() -> void:
 	luta.p2.resetar(1410.0, false)
 	luta._separar_corpos()
 	_checar("pushbox: os corpos não ficam sobrepostos", not luta.p1.corpo_rect().intersects(luta.p2.corpo_rect()))
+	luta.p1.resetar(1400.0, true)
+	luta.p2.resetar(1410.0, false)
+	luta.p1._iniciar_esquiva(Vector2(-1.0, 0.0), true)
+	luta._separar_corpos()
+	_checar("backdash não atravessa o oponente", not luta.p1.corpo_rect().intersects(luta.p2.corpo_rect()))
+	luta.p1.resetar(1400.0, true)
+	luta.p2.resetar(1410.0, false)
+	luta.p1._iniciar_esquiva(Vector2(-1.0, 0.0))
+	luta._separar_corpos()
+	_checar("esquiva ESQ continua atravessando", luta.p1.corpo_rect().intersects(luta.p2.corpo_rect()))
 	luta.p1.resetar(Combate.LIMITE_ESQ, true)
 	luta.p2.resetar(Combate.LIMITE_ESQ + 5.0, false)
 	luta._separar_corpos()

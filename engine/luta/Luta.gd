@@ -651,7 +651,7 @@ func _resolver_agarrao(atk, dfn) -> void:
 	var tb: Array = atk.throw_rects()
 	if tb.is_empty() or dfn.no_chao:
 		return
-	if dfn.estado in [Personagem.Estado.ESQUIVANDO, Personagem.Estado.LEVANTANDO, Personagem.Estado.CAIDO, Personagem.Estado.PARRY, Personagem.Estado.KO]:
+	if dfn.esquivando_invulneravel() or dfn.estado in [Personagem.Estado.LEVANTANDO, Personagem.Estado.CAIDO, Personagem.Estado.PARRY, Personagem.Estado.KO]:
 		return
 	if not _alguma_colide(tb, [dfn.corpo_rect()]):
 		return
@@ -703,10 +703,9 @@ func _expirar_combo(atk, dfn) -> void:
 		atk.combo = 0
 		dfn.dano_combo = 0.0
 
-# Pushbox: os corpos (pushbox de cada quadro) não se atravessam. Se um está na parede, o outro leva o resto
-# do empurrão. Pulo por cima passa (as caixas não se tocam na vertical) e a esquiva atravessa.
+# Pushbox: os corpos não se atravessam; somente a esquiva pelo botão ESQ atravessa o oponente.
 func _separar_corpos() -> void:
-	if p1.estado == Personagem.Estado.ESQUIVANDO or p2.estado == Personagem.Estado.ESQUIVANDO:
+	if p1.esquivando_invulneravel() or p2.esquivando_invulneravel():
 		return
 	var a: Rect2 = p1.corpo_rect()
 	var b: Rect2 = p2.corpo_rect()
@@ -841,7 +840,7 @@ func _textura_atual(p, dados: Dictionary, pasta: String) -> Texture2D:
 
 func _desenhar_personagem(p, base: Color, dados: Dictionary, pasta: String) -> void:
 	var tex: Texture2D = _textura_atual(p, dados, pasta)
-	var alfa: float = 0.55 if (p.estado == Personagem.Estado.ESQUIVANDO or p.estado == Personagem.Estado.LEVANTANDO) else 1.0
+	var alfa: float = 1.0
 	# Flatline: o personagem inteiro pisca vermelho.
 	var pisca: float = 0.5 + 0.5 * sin(Time.get_ticks_msec() / 70.0) if p.flatline else 0.0
 	var visual_direita: bool = p.direita != (str(dados.get("olhando", "direita")) == "esquerda")
