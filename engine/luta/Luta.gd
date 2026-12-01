@@ -68,6 +68,7 @@ var ko_t := 0
 var _cenario: Texture2D = null      # fundo do modo (treino: sala de treino, parte 2)
 var _cam_x: float = Combate.LARGURA_CENARIO * 0.5   # centro da câmera no mundo
 var _cam_zoom: float = 1.0
+var _pos_ant: Array = [0.0, 0.0]   # x dos lutadores no fim do tick anterior (limite de distância)
 var _dist_ant: float = 0.0          # distância entre os lutadores no tick anterior
 
 # ---------- Ciclo de vida ----------
@@ -106,22 +107,25 @@ func _precarregar(dados: Dictionary, pasta: String) -> void:
 			var mg: Variant = fr.get("magia", null)
 			if typeof(mg) == TYPE_DICTIONARY:
 				Sprites.textura(pasta + str(mg["sprite"]))
+		for mq in ((moves[nome] as Dictionary).get("magia_cam", {}) as Dictionary).get("frames", []):
+			if str(mq["sprite"]) != "":
+				Sprites.textura(pasta + str(mq["sprite"]))
 
 func _process(_delta: float) -> void:
 	queue_redraw()
 
 func _physics_process(_delta: float) -> void:
 	_pre = [_foto(p1, dados1, pasta1), _foto(p2, dados2, pasta2)]
-	_passo_jogador(p1, (_dir_pad(0) + _vec_dpad()).limit_length(1.0), _entrada_p1(), mask1)
-	_passo_jogador(p2, _dir_pad(1), _entrada_pad(1, 2), mask2)
+	_passo_jogador(p1, _digital(_dir_pad(0) + _vec_dpad()), _entrada_p1(), mask1)
+	_passo_jogador(p2, _digital(_dir_pad(1)), _entrada_pad(1, 2), mask2)
 	_proximidade()
 	_resolver_combate(p1, p2)
 	_resolver_combate(p2, p1)
 	_resolver_agarrao(p1, p2)
 	_resolver_agarrao(p2, p1)
 	_separar_corpos()
+	_limitar_distancia()
 	_atualizar_camera()
-	_limitar_pela_tela()
 	_tocar_eventos(p1, id1)
 	_tocar_eventos(p2, id2)
 	_passo_projeteis()
@@ -367,6 +371,8 @@ func _criar_projetil_forge(p, ev: Dictionary) -> void:
 		"flip": p.direita != (str(dados.get("olhando", "direita")) == "esquerda"),
 		"frames": frames, "cron": cron, "t": 0, "modo": str(tag["modo"]), "vx": float(tag["vx"]), "vy": float(tag["vy"]),
 		"alcance": float(tag["alcance"]), "dur": int(tag.get("dur_ticks", 90)), "desloc": Vector2.ZERO, "golpe": g, "pasta": pasta1 if p == p1 else pasta2,
+		# camada da magia (linha do tempo própria): continua animando de onde estava quando foi solta
+		"magia_cam": m.get("magia_cam", {}), "t0": int(ev.get("t0", 0)), "dy": float((lista[int(ev["idx"])] as Dictionary).get("dy", 0)),
 	})
 
 
@@ -455,7 +461,18 @@ func _desenhar_projetil_forge(pj: Dictionary) -> void:
 	var o: Vector2 = (pj["origem"] as Vector2) + (pj["desloc"] as Vector2)
 	var esc: float = float(pj["esc"])
 	var mg: Variant = f.get("magia", null) if not f.is_empty() else null
-	if typeof(mg) == TYPE_DICTIONARY:
+	var mcam: Dictionary = pj.get("magia_cam", {})
+	var ccron: Array = mcam.get("cron", [])
+	if not ccron.is_empty():
+		# Camada da magia do arquivo: toca em repetição a partir do tick em que foi solta.
+		var lt: int = (int(pj["t0"]) + maxi(int(pj["t"]) - 1, 0)) % ccron.size()
+		var lf: Dictionary = (mcam["frames"] as Array)[int(ccron[lt])]
+		if str(lf["sprite"]) != "":
+			var tex_c: Texture2D = Sprites.textura(str(pj["pasta"]) + str(lf["sprite"]))
+			if tex_c != null:
+				var pos_c: Vector2 = o + Vector2(float(lf["x"]) * float(pj["frente"]), float(lf["y"]) + float(pj.get("dy", 0.0))) * esc
+				Sprites.desenhar(self, tex_c, pos_c, bool(pj["flip"]), Color.WHITE, esc)
+	elif typeof(mg) == TYPE_DICTIONARY:
 		var tex: Texture2D = Sprites.textura(str(pj["pasta"]) + str(mg["sprite"]))
 		if tex != null:
 			var pos: Vector2 = o + Vector2(float(mg["x"]) * float(pj["frente"]), float(mg["y"])) * esc
@@ -524,6 +541,16 @@ func _botoes_tocados() -> Dictionary:
 		if BOTOES.has(alvo):
 			r[alvo] = true
 	return r
+
+# Direção digital: cada eixo é -1, 0 ou +1 (sem meio termo). Até metade do curso do analógico = centro.
+# O personagem anda sempre na velocidade cheia, para o lado certo, e as 8 direções (1 a 9) são exatas.
+const LIMIAR_DIRECAO := 0.5
+
+func _digital(v: Vector2) -> Vector2:
+	var x: float = clampf(v.x, -1.0, 1.0)
+	var y: float = clampf(v.y, -1.0, 1.0)
+	return Vector2(signf(x) if absf(x) >= LIMIAR_DIRECAO else 0.0, signf(y) if absf(y) >= LIMIAR_DIRECAO else 0.0)
+
 
 func _dir_pad(dev: int) -> Vector2:
 	var v := Vector2(Input.get_joy_axis(dev, JOY_AXIS_LEFT_X), Input.get_joy_axis(dev, JOY_AXIS_LEFT_Y))
@@ -619,6 +646,7 @@ func _reiniciar_luta() -> void:
 	p2.resetar(centro + 170.0, false)
 	_cam_x = centro
 	_dist_ant = 340.0
+	_pos_ant = [p1.pos.x, p2.pos.x]
 	_cam_zoom = _zoom_alvo(340.0)
 	p1.oponente = p2
 	p2.oponente = p1
@@ -741,7 +769,17 @@ func _atualizar_camera() -> void:
 	_cam_zoom += (_zoom_alvo(dist) - _cam_zoom) * (1.0 - exp(-k_zoom * DT))
 	var meio: float = (p1.pos.x + p2.pos.x) * 0.5
 	_cam_x += (meio - _cam_x) * (1.0 - exp(-Combate.CAM_POS_K * DT))
+	# A câmera obedece aos lutadores, nunca o contrário: o zoom nunca fica mais fechado do que o
+	# necessário para mostrar os dois, e o centro é limitado para os dois continuarem na tela.
+	_cam_zoom = minf(_cam_zoom, _zoom_alvo(dist))
 	var meia: float = VIEW_W / _cam_zoom * 0.5
+	var minx: float = minf(p1.pos.x, p2.pos.x)
+	var maxx: float = maxf(p1.pos.x, p2.pos.x)
+	var m: float = Combate.MARGEM_TELA / _cam_zoom
+	var lo: float = maxx + m - meia
+	var hi: float = minx - m + meia
+	if lo <= hi:
+		_cam_x = clampf(_cam_x, lo, hi)
 	_cam_x = clampf(_cam_x, meia, Combate.LARGURA_CENARIO - meia)
 
 
@@ -754,12 +792,21 @@ func _xform_camera() -> Transform2D:
 	return Transform2D(Vector2(_cam_zoom, 0.0), Vector2(0.0, _cam_zoom), -_cam_canto() * _cam_zoom)
 
 
-# Os lutadores não saem da tela: ficam a MARGEM_TELA das bordas do que a câmera mostra.
-func _limitar_pela_tela() -> void:
-	var esq: float = _cam_canto().x + Combate.MARGEM_TELA / _cam_zoom
-	var dir: float = _cam_canto().x + VIEW_W / _cam_zoom - Combate.MARGEM_TELA / _cam_zoom
-	for p in [p1, p2]:
-		p.pos = Vector2(clampf(p.pos.x, esq, dir), p.pos.y)
+# Distância máxima entre os dois = o que cabe na tela com o zoom mais aberto. Quem se afasta além disso
+# é barrado na hora; o outro lutador NÃO é empurrado e a câmera não participa (ela só acompanha).
+func _limitar_distancia() -> void:
+	var maxd: float = VIEW_W / Combate.ZOOM_MIN - 2.0 * Combate.MARGEM_TELA
+	var d: float = p1.pos.x - p2.pos.x
+	var excesso: float = absf(d) - maxd
+	if excesso > 0.0:
+		var s1: float = signf(d)   # lado de p1 em relação a p2
+		var a1: float = maxf((p1.pos.x - _pos_ant[0]) * s1, 0.0)    # quanto p1 se afastou neste tick
+		var a2: float = maxf((p2.pos.x - _pos_ant[1]) * -s1, 0.0)   # quanto p2 se afastou neste tick
+		var soma: float = a1 + a2
+		var parte1: float = 0.5 if soma <= 0.001 else a1 / soma
+		p1.pos.x -= s1 * excesso * parte1
+		p2.pos.x += s1 * excesso * (1.0 - parte1)
+	_pos_ant = [p1.pos.x, p2.pos.x]
 
 
 # ---------- Desenho ----------
@@ -847,11 +894,17 @@ func _desenhar_personagem(p, base: Color, dados: Dictionary, pasta: String) -> v
 	var cor_p: Color = Color(1.0, 1.0 - 0.75 * pisca, 1.0 - 0.75 * pisca, alfa)
 	var qf: Dictionary = p.quadro_forge() if p.tem_forge() else {}
 	var mg: Variant = qf.get("magia", null) if not qf.is_empty() else null
-	var ocultar: bool = typeof(mg) == TYPE_DICTIONARY and bool(mg["ocultar"])
+	var ma: Dictionary = p.magia_anexada()   # camada da magia (linha do tempo própria), presa ao corpo
+	var ocultar: bool = (typeof(mg) == TYPE_DICTIONARY and bool(mg["ocultar"])) or (not ma.is_empty() and bool(ma["ocultar"]))
 	if tex != null:
 		if not ocultar:
 			Sprites.desenhar(self, tex, p.pos + Vector2(0.0, float(qf.get("dy", 0)) * p.escala_sprite), visual_direita, cor_p, p.escala_sprite)
-		# magia ainda presa ao corpo: só até o frame em que ela se solta
+		if not ma.is_empty() and str(ma["sprite"]) != "":
+			var tm_c: Texture2D = Sprites.textura(pasta + str(ma["sprite"]))
+			if tm_c != null:
+				var frente_c: float = 1.0 if p.direita else -1.0
+				Sprites.desenhar(self, tm_c, p.pos + Vector2(float(ma["x"]) * frente_c, float(ma["y"]) + float(qf.get("dy", 0))) * p.escala_sprite, visual_direita, cor_p, p.escala_sprite)
+		# magia ainda presa ao corpo (formato antigo, dentro do quadro): só até o frame em que ela se solta
 		var move: Dictionary = p.move_resolvido(p.nome_move()) if not qf.is_empty() else {}
 		var solta: int = int(move.get("solta", -1)) if not move.is_empty() else -1
 		if typeof(mg) == TYPE_DICTIONARY and (solta < 0 or int(qf["i"]) < solta):

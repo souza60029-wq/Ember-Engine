@@ -1,0 +1,31 @@
+# Patch da Engine — integração com a Forge (deslocamento, sem_bordas, agarrão)
+
+Não foi compilado nem rodado (sem Godot aqui): só revisão manual + conferência de parênteses/colchetes.
+
+## Arquivos mexidos
+- `engine/formato/EmberForge.gd`: lê `sem_bordas` e `deslocamentos` (lista de `{k: quadros|ao_acertar|ao_bloquear}`); `_nivelar_pes(..., zero)`.
+- `engine/nucleo/Personagem.gd`: `_aplicar_deslocamento()`, `iniciar_recuo(res)`, `throw_rects()`.
+- `engine/luta/Luta.gd`: chama `iniciar_recuo` após acerto/bloqueio corpo a corpo; `_resolver_agarrao()`.
+- `testes/teste_nucleo.gd`: `_testar_deslocamento_e_bordas()`.
+
+## Regras
+- `sem_bordas` presente: `true` = cada quadro desce o próprio espaço transparente (pé no chão); `false` = folha inteira, sem nivelar. Ausente = regra antiga (por nome/tipo).
+- `deslocamentos.quadros`: `dist_px` total repartido pelos ticks dos quadros de..ate (positivo = frente), só em golpes, somado à velocidade; paredes valem.
+- `ao_acertar` / `ao_bloquear`: quem bateu recua `recuo_px` em `ticks`; só corpo a corpo (não magia, não parry); só enquanto o golpe ainda está rodando.
+- Agarrão: throwbox em quadro `active` tocando o corpo (pushbox) do oponente no chão, fora de esquiva/caído/levantando/parry/KO, ignora bloqueio e aplica dano/hit do golpe como acerto normal.
+
+## Esquiva x backdash (corrigido)
+- Backdash (duplo toque para trás) usa a animação `backdash` e `config.backdash`. Sem animação `backdash` fica na pose parado (não cai mais em roll/roll_back).
+- Esquiva (botão ESQ): frente = `roll`, trás = `roll_back` (fallback `roll`), ambas com `config.roll`.
+- Removido o esmaecimento (alfa 0.55) em esquiva/backdash/levantando.
+- Backdash NÃO é invulnerável nem atravessa o oponente (`esquivando_invulneravel()`); a esquiva ESQ continua invulnerável. Tempo do backdash = `config.backdash.ticks`; tempo da esquiva (frente e trás) = `config.roll.ticks`.
+
+## Tamanho, pulos
+- `EmberForge.ALTURA_ALVO` 240 -> 213.6 (-11%).
+- Pulos pelo analógico (o `input` dos pulos no arquivo não é mais usado): 7/8/9 e soltar = normal, manter = alto; baixo (1/2/3) até 15 ticks antes de subir = sombra baixo (soltar) / sombra alto (manter). "Manter" = ainda segurando cima quando acaba `saida_ticks`. Funciona também sem comandos de golpe no arquivo.
+
+## Engine atualizada (zip 60972d2f)
+- Altura -11%: `Combate.ALTURA_BASE` 240 -> 213.6.
+- Câmera: o limite de distância entre os lutadores agora é do próprio jogo (`Luta._limitar_distancia`): quem se afasta além do que cabe na tela com zoom mínimo é barrado e o oponente NÃO é empurrado. A câmera só acompanha (centro dos dois, zoom nunca mais fechado do que o necessário) e nunca move lutador.
+- Direção digital: cada eixo do analógico é -1/0/+1 (`Luta._digital`, limiar 0,5). Sem velocidade "meio termo".
+- Pulos pelo analógico (veja acima), `magia_camada` (ADENDO_MAGIA_CAMADA.md).

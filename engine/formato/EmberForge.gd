@@ -340,6 +340,29 @@ static func _nivelar_pes(frames: Array, sids: Array, vazios: Dictionary, zero: b
 			fr["magia"]["y"] = int(fr["magia"]["y"]) + dy
 
 
+# Camada da magia (Forge): linha do tempo PRÓPRIA, independente dos quadros do personagem; começa no
+# tick 0 do golpe. Cada quadro: sprite (arquivo), x, y (base-centro, px a partir dos pés), ticks, ocultar.
+# "cron" tem o índice do quadro para cada tick. Quadro sem sprite = a camada fica vazia naquele trecho.
+const MAX_TICKS_MAGIA := 1200
+
+static func _magia_camada(v: Variant, arquivos: Dictionary, espelha: bool) -> Dictionary:
+	var r := {"frames": [], "cron": []}
+	if typeof(v) != TYPE_ARRAY:
+		return r
+	for it in v:
+		if typeof(it) != TYPE_DICTIONARY:
+			continue
+		var sid: String = str(it.get("sprite", ""))
+		var tem: bool = arquivos.has(sid)
+		var mx: int = int(it.get("x", 0))
+		(r["frames"] as Array).append({"sprite": str(arquivos[sid]) if tem else "", "x": -mx if espelha else mx, "y": int(it.get("y", 0)),
+			"ocultar": bool(it.get("ocultar_personagem", false)) and tem})
+		for k in range(clampi(int(it.get("ticks", 1)), 1, 600)):
+			if (r["cron"] as Array).size() < MAX_TICKS_MAGIA:
+				(r["cron"] as Array).append((r["frames"] as Array).size() - 1)
+	return r
+
+
 # "deslocamentos" do Forge: lista de {k: quadros|ao_acertar|ao_bloquear, ...}.
 # Distâncias em px de sprite (a engine multiplica por escala_sprite e pela direção).
 static func _desloc(v: Variant, mapa: Dictionary) -> Dictionary:
@@ -598,6 +621,7 @@ static func _move(nome: String, m: Dictionary, arquivos: Dictionary, tamanhos: D
 		"derivado": der,
 		"magia": bool(m.get("magia", false)),
 		"ancora": anc,
+		"magia_cam": _magia_camada(m.get("magia_camada", null), arquivos, espelha),
 		"sem_bordas": sem_bordas,
 		"desloc": _desloc(m.get("deslocamentos", []), mapa),
 	}

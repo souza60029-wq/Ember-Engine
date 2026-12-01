@@ -33,6 +33,8 @@ func _init() -> void:
 	_testar_charge_e_config()
 	_testar_luta_camera_pushbox()
 	_testar_deslocamento_e_bordas()
+	_testar_pulos_analogico()
+	_testar_magia_camada()
 	print("Resultado: %d ok, %d falha(s)" % [passou, falhas])
 	quit(1 if falhas > 0 else 0)
 
@@ -732,3 +734,46 @@ func _testar_deslocamento_e_bordas() -> void:
 	var fr: Array = [f0, f1]
 	EmberForge._nivelar_pes(fr, ["a", "b"], {"a": 6, "b": 6}, true)
 	_checar("sem_bordas: cada quadro desce o próprio espaço vazio (referência = chão)", int(f0.get("dy", 0)) == 6 and int(f1.get("dy", 0)) == 6 and int(f0["boxes"]["hurtbox"][0][1]) == 16)
+
+
+func _pulo_gesto(baixo: int, cima_ticks: int) -> String:
+	var mk := func() -> Dictionary:
+		return {"altura": 100.0, "ticks": 40, "avanco": 50.0, "saida": 3, "input": {}}
+	var alvo = Personagem.new()
+	alvo.resetar(700.0, false)
+	var p = Personagem.new()
+	p.oponente = alvo
+	p.resetar(300.0, true)
+	p.escala_sprite = 1.0
+	p.forge = {"moves": {}, "pulos": {"normal": mk.call(), "alto": mk.call(), "sombra_baixo": mk.call(), "sombra_alto": mk.call()}}
+	var nada := {"LP": false, "LK": false, "HP": false, "HK": false, "BO": false, "ESQ": false, "QP": false, "QK": false, "QB": false}
+	for i in baixo:
+		p.atualizar(Vector2(0, 1), nada)
+	for i in cima_ticks:
+		p.atualizar(Vector2(0, -1), nada)
+	for i in 8:
+		p.atualizar(Vector2.ZERO, nada)
+	return p._pulo_atual
+
+
+func _testar_pulos_analogico() -> void:
+	print("Pulos pelo analógico (7/8/9, alto, sombra)")
+	_checar("cima e solta: pulo normal", _pulo_gesto(0, 1) == "normal")
+	_checar("cima mantido: pulo alto", _pulo_gesto(0, 8) == "alto")
+	_checar("baixo e cima solto: sombra baixo", _pulo_gesto(2, 1) == "sombra_baixo")
+	_checar("baixo e cima mantido: sombra alto", _pulo_gesto(2, 8) == "sombra_alto")
+
+
+func _testar_magia_camada() -> void:
+	print("Camada da magia (linha do tempo própria)")
+	var arq := {"s1": "sprites/a.png", "s2": "sprites/b.png"}
+	var mc: Dictionary = EmberForge._magia_camada([
+		{"sprite": "s1", "x": 40, "y": -70, "ticks": 3},
+		{"sprite": null, "x": 0, "y": 0, "ticks": 2},
+		{"sprite": "s2", "x": 50, "y": -60, "ticks": 4, "ocultar_personagem": true}], arq, false)
+	_checar("magia_camada: 3 quadros e 9 ticks", (mc["frames"] as Array).size() == 3 and (mc["cron"] as Array).size() == 9)
+	_checar("magia_camada: tick 0-2 = quadro 0, 3-4 = vazio, 5+ = quadro 2", int(mc["cron"][2]) == 0 and int(mc["cron"][3]) == 1 and int(mc["cron"][5]) == 2)
+	_checar("magia_camada: quadro sem sprite fica vazio e não oculta o personagem", str(mc["frames"][1]["sprite"]) == "" and not bool(mc["frames"][1]["ocultar"]) and bool(mc["frames"][2]["ocultar"]))
+	var esp: Dictionary = EmberForge._magia_camada([{"sprite": "s1", "x": 40, "y": -70, "ticks": 1}], arq, true)
+	_checar("magia_camada: espelhada inverte o x", int(esp["frames"][0]["x"]) == -40)
+	_checar("magia_camada: ausente = vazia", (EmberForge._magia_camada(null, arq, false)["cron"] as Array).is_empty())

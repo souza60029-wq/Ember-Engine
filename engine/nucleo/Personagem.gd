@@ -98,6 +98,7 @@ const ESCALA_MAX: float = 6.0
 # 25% menor). Para personagens do .ember o tamanho é EmberForge.ALTURA_ALVO.
 const TAMANHO_GERAL: float = 2.0 * Combate.TAMANHO
 const JANELA_PULO_SOMBRA: int = Combate.JANELA_PULO_SOMBRA
+const JANELA_SOMBRA_ARQUIVO: int = 15   # pulos do .ember: ticks desde que o analógico esteve para baixo
 const JANELA_COMBO: int = Combate.JANELA_COMBO
 const DIRECAO_SALTO_MIN: float = Combate.DIRECAO_SALTO_MIN
 
@@ -190,6 +191,7 @@ var reacao_nivel: String = "mid"
 var _hist: Array = []
 var _hist_golpes: Array = []
 var _ult_idx_tag: int = -1
+var _solta_tick: int = -1           # tick do golpe em que a magia foi solta (-1 = ainda presa / sem magia)
 # Blocos de golpe: movimento programado, sons por sprite e encadeamento.
 var _mov_frames: int = 0
 var _mov_vx: float = 0.0
@@ -427,6 +429,22 @@ func proxguard_rects() -> Array:
 	return _rects_forge(quadro_forge(), "proxguard") if tem_forge() else []
 
 
+# Quadro da camada da magia (linha do tempo própria) preso ao corpo neste tick. {} = não há, já foi solta
+# ou a camada acabou. Só vale em golpe cujo arquivo traz "magia_camada".
+func magia_anexada() -> Dictionary:
+	if not tem_forge() or estado != Estado.ATACANDO or _solta_tick >= 0:
+		return {}
+	var m: Dictionary = move_resolvido(nome_move())
+	if m.is_empty():
+		return {}
+	var mc: Dictionary = m.get("magia_cam", {})
+	var cron: Array = mc.get("cron", [])
+	var t: int = maxi(tempo - 1, 0)
+	if t >= cron.size():
+		return {}
+	return (mc["frames"] as Array)[int(cron[t])]
+
+
 # Solta a magia no frame marcado com a tag "solta".
 func _forge_tags() -> void:
 	if not tem_forge() or estado != Estado.ATACANDO:
@@ -443,7 +461,9 @@ func _forge_tags() -> void:
 	_ult_idx_tag = idx
 	for t in (m["frames"][idx]["tags"] as Array):
 		if str(t["k"]) == "solta":
-			eventos.append({"tipo": "projetil_forge", "golpe": golpe_atual, "move": m, "idx": idx, "tag": t})
+			if _solta_tick < 0:
+				_solta_tick = maxi(tempo - 1, 0)
+			eventos.append({"tipo": "projetil_forge", "golpe": golpe_atual, "move": m, "idx": idx, "tag": t, "t0": maxi(tempo - 1, 0)})
 
 
 func _condicoes_ok(g: Dictionary) -> bool:
@@ -784,28 +804,32 @@ func _prox_ok(p: Dictionary) -> bool:
 	return false
 
 
-# Qual dos 4 pulos do arquivo o comando atual pede ("" = nenhum).
-func _escolher_pulo() -> String:
+# Pulos do arquivo, pelo analógico (o "input" dos pulos no arquivo não é mais usado):
+#  - subir para 7, 8 ou 9 (trás, neutro, frente): pulo normal se soltar, pulo alto se manter;
+#  - se o analógico foi para baixo (1, 2 ou 3) pouco antes de subir: pulo de sombra
+#    (baixo se soltar, alto se manter).
+# Aqui só se decide se há pulo e se é de sombra; alto x baixo é decidido no fim da agachada
+# (ver _processar_decolagem). Devolve o nome provisório ("" = nenhum pulo).
+func _escolher_pulo(cima: bool) -> String:
 	var pulos: Dictionary = forge.get("pulos", {})
-	var melhor: String = ""
-	var melhor_peso: int = -1
-	for nome in PULOS_PADRAO.keys():
-		if not pulos.has(nome):
-			continue
-		var inp: Dictionary = (pulos[nome] as Dictionary).get("input", {})
-		if inp.is_empty():
-			inp = PULOS_PADRAO[nome]
-		var n: int = _casa_input(inp, "", "pulo_" + str(nome))
-		if n < 0:
-			continue
-		var peso: int = n * 2 + (1 if str(inp.get("botao", "")) != "" else 0)
-		if peso > melhor_peso:
-			melhor_peso = peso
-			melhor = str(nome)
-	if melhor != "":
-		_cargas.erase("pulo_" + melhor)
-		_disparo_ago = 0
-	return melhor
+	if not cima or pulos.is_empty():
+		return ""
+	if frames_desde_baixo <= JANELA_SOMBRA_ARQUIVO:
+		return "sombra_baixo" if pulos.has("sombra_baixo") else ("sombra_alto" if pulos.has("sombra_alto") else "normal")
+	return "normal" if pulos.has("normal") else "alto"
+
+
+# Nome final do pulo ao sair do chão: segurou cima = alto, soltou = baixo/normal. Se o arquivo não
+# tiver esse pulo, cai no mais parecido.
+func _pulo_final(provisorio: String, alto: bool) -> String:
+	var pulos: Dictionary = forge.get("pulos", {})
+	var sombra: bool = provisorio.begins_with("sombra")
+	var ordem: Array = ["sombra_alto", "sombra_baixo", "alto", "normal"] if (sombra and alto) else \
+		(["sombra_baixo", "sombra_alto", "normal", "alto"] if sombra else (["alto", "normal"] if alto else ["normal", "alto"]))
+	for n in ordem:
+		if pulos.has(n):
+			return str(n)
+	return provisorio
 
 
 func _limpar_reacoes() -> void:
@@ -1138,7 +1162,7 @@ func _estado_livre(dir: Vector2, apertados: Dictionary, atras: bool, cima: bool)
 				_executar_arquivo(sel)
 				return
 		if pulos_arquivo and not no_chao:
-			var pulo: String = _escolher_pulo()
+			var pulo: String = _escolher_pulo(cima)
 			if pulo != "":
 				_iniciar_decolagem(dir, pulo)
 				return
@@ -1172,8 +1196,9 @@ func _estado_livre(dir: Vector2, apertados: Dictionary, atras: bool, cima: bool)
 		estado = Estado.DEFENDENDO if atras else Estado.PARADO
 		vel.x = 0.0
 		return
-	if cima and not pulos_arquivo:
-		_iniciar_decolagem(dir)
+	if cima and (not pulos_arquivo or not _modo_arquivo):
+		# Sem comandos de golpe no arquivo, os pulos do arquivo também valem (mesma regra do analógico).
+		_iniciar_decolagem(dir, _escolher_pulo(cima) if pulos_arquivo else "")
 		return
 	var dig: int = int(_hist[_hist.size() - 1])
 	var costas: bool = atras
@@ -1242,6 +1267,7 @@ func _executar(g: Dictionary, encadeado: bool = false) -> void:
 	eventos.append({"tipo": "golpe", "golpe": golpe_atual})
 	golpe_acertou = false
 	_ult_idx_tag = -1
+	_solta_tick = -1
 	estado = Estado.ATACANDO
 	tempo = 0
 	total_ataque = int(g["startup"]) + int(g["active"]) + int(g["recovery"])
@@ -1514,6 +1540,12 @@ func _processar_decolagem(dir: Vector2) -> void:
 	if tempo < duracao:
 		return
 	var alto: bool = dir.y < -0.5
+	if _pulo_atual != "":
+		# Pulo do arquivo: ainda segurando cima = alto; direção 7/8/9 final se o analógico já girou.
+		_pulo_atual = _pulo_final(_pulo_atual, alto)
+		pulo_sombra = _pulo_atual.begins_with("sombra")
+		if absf(dir.x) > DIRECAO_SALTO_MIN and alto:
+			pulo_direcao_x = dir.x
 	var dados_pulo: Dictionary = (forge.get("pulos", {}) as Dictionary).get(_pulo_atual, {})
 	if _pulo_atual != "" and not dados_pulo.is_empty():
 		# Pulo do arquivo: altura (px), ticks no ar e avanço (px) vêm da Forge. Parábola simétrica.

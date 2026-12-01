@@ -8,7 +8,7 @@ extends RefCounted
 # Mude só este número: velocidades, gravidade e distâncias em px escalam junto. O que já vem do .ember
 # (altura e avanço dos pulos, boxes, bloco hit, config) é em px do sprite e escala sozinho.
 const TAMANHO: float = 1.25
-const ALTURA_BASE: float = 240.0   # altura do primeiro quadro de "parado" com TAMANHO = 1.0
+const ALTURA_BASE: float = 213.6   # altura do primeiro quadro de "parado" com TAMANHO = 1.0 (era 240; -11%)
 
 
 # Pulos (altura, ticks no ar e avanço vêm do .ember; estes valem para personagens sem "pulos")
