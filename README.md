@@ -34,7 +34,7 @@ A Ember **não é onde você cria personagens**. Ela lê personagens prontos. A 
 
 1. Abra no Godot 4.2+ (cena principal: `engine/inicio/Abertura.tscn`).
 2. Exporte seu personagem pela Forge e importe o `.ember` na engine.
-3. Ajuste o tamanho de todos os personagens em `EmberForge.ALTURA_ALVO` (altura em px, de 540).
+3. Todos os personagens usam a mesma escala de pixel (`Combate.ESCALA_PIXEL`): o tamanho de cada um vem da altura em px dos sprites. O tamanho global é UM número: `Combate.ESCALA_SPRITES` em `engine/nucleo/Combate.gd` (multiplica todo px de sprite importado da Forge; só desenho e boxes; pulo, velocidades e distâncias não mudam).
 
 ## Testes
 

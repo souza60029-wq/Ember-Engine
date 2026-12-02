@@ -433,7 +433,8 @@ func _testar_forge() -> void:
 	_checar("sprite gravado em PNG", FileAccess.file_exists(str(r["pasta"]) + str(per["forge"]["moves"]["parado"]["frames"][0]["sprite"])))
 	_checar("golpe padrão LP e golpe custom", per["golpes"].size() == 2)
 	var esc: float = float(per["escala_forge"])
-	_checar("personagem de 20 px de altura vira ~ALTURA_ALVO", absf(esc * 20.0 - EmberForge.ALTURA_ALVO) < 40.0 or esc == 8.0)
+	_checar("todos os personagens usam a mesma escala de pixel (Combate.ESCALA_PIXEL)", absf(esc - Combate.ESCALA_PIXEL) < 0.0001)
+	_checar("tamanho global único (ESCALA_SPRITES) e física separada", absf(Combate.ESCALA_PIXEL - Combate.ESCALA_SPRITES) < 0.0001 and absf(Combate.ESCALA_FISICA - 2.6786) < 0.001)
 	var lp: Dictionary = {}
 	var hado: Dictionary = {}
 	for g in per["golpes"]:
@@ -636,6 +637,7 @@ func _testar_charge_e_config() -> void:
 	c.resetar(300.0, true)
 	c.forge = cfg
 	c.escala_sprite = 2.0
+	c.escala_fisica = 2.0
 	c.atualizar(Vector2(1, 0), _sem_botoes())
 	c.atualizar(Vector2.ZERO, _sem_botoes())
 	c.atualizar(Vector2(1, 0), _sem_botoes())
@@ -647,6 +649,7 @@ func _testar_charge_e_config() -> void:
 	d.resetar(300.0, true)
 	d.forge = cfg
 	d.escala_sprite = 2.0
+	d.escala_fisica = 2.0
 	d.atualizar(Vector2(1, 0), _sem_botoes())
 	for i in 40:
 		d.atualizar(Vector2.ZERO, _sem_botoes())
@@ -659,6 +662,7 @@ func _testar_charge_e_config() -> void:
 	e.resetar(300.0, true)
 	e.forge = cfg
 	e.escala_sprite = 2.0
+	e.escala_fisica = 2.0
 	e.atualizar(Vector2(-1, 0), _sem_botoes())
 	e.atualizar(Vector2.ZERO, _sem_botoes())
 	e.atualizar(Vector2(-1, 0), _sem_botoes())
@@ -745,6 +749,7 @@ func _pulo_gesto(baixo: int, cima_ticks: int) -> String:
 	p.oponente = alvo
 	p.resetar(300.0, true)
 	p.escala_sprite = 1.0
+	p.escala_fisica = 1.0
 	p.forge = {"moves": {}, "pulos": {"normal": mk.call(), "alto": mk.call(), "sombra_baixo": mk.call(), "sombra_alto": mk.call()}}
 	var nada := {"LP": false, "LK": false, "HP": false, "HK": false, "BO": false, "ESQ": false, "QP": false, "QK": false, "QB": false}
 	for i in baixo:
@@ -777,3 +782,6 @@ func _testar_magia_camada() -> void:
 	var esp: Dictionary = EmberForge._magia_camada([{"sprite": "s1", "x": 40, "y": -70, "ticks": 1}], arq, true)
 	_checar("magia_camada: espelhada inverte o x", int(esp["frames"][0]["x"]) == -40)
 	_checar("magia_camada: ausente = vazia", (EmberForge._magia_camada(null, arq, false)["cron"] as Array).is_empty())
+	var cb: Dictionary = EmberForge._magia_camada([{"sprite": "s1", "x": 0, "y": 0, "ticks": 2, "boxes": {"proj_hitbox": [{"x": 5, "y": -20, "w": 30, "h": 40}]}}], arq, false)
+	_checar("magia_camada: lê boxes do projétil e marca tem_caixas", bool(cb["tem_caixas"]) and (cb["frames"][0]["boxes"] as Dictionary).has("proj_hitbox"))
+	_checar("magia_camada: sem boxes => tem_caixas falso (usa o formato antigo)", not bool(mc["tem_caixas"]))

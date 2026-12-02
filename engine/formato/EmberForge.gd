@@ -10,12 +10,8 @@ const Formato = preload("res://engine/formato/Formato.gd")
 const Combate = preload("res://engine/nucleo/Combate.gd")
 
 const MAX_TICKS := 220
-# TAMANHO DO PERSONAGEM NA TELA: altura em px (de 540) que o primeiro quadro de "parado" ocupa.
-# Vem de Combate.ALTURA_BASE x Combate.TAMANHO: mude Combate.TAMANHO para aumentar ou diminuir todos.
-const ALTURA_ALVO := Combate.ALTURA_BASE * Combate.TAMANHO
-# Se true, a escala é arredondada para baixo em número inteiro (pixels nítidos, mas o tamanho pula de
-# 2x para 3x). Com false, o tamanho segue ALTURA_ALVO exatamente.
-const ESCALA_INTEIRA := false
+# TAMANHO NA TELA: todos os personagens usam a mesma escala de pixel (Combate.ESCALA_PIXEL), então o
+# tamanho de cada um depende da altura em px dos sprites. Para mudar o tamanho de todos: Combate.ESCALA_SPRITES (um número só).
 const MAX_SPRITES := 3000
 
 # Slot antigo da engine -> move da Forge.
@@ -137,10 +133,7 @@ static func importar_texto(texto: String, pasta: String) -> Dictionary:
 
 	# 3) tamanho na tela
 	var pf: Dictionary = moves["parado"]["frames"][0]
-	var altura: float = maxf(float(pf["h"]), 8.0)
-	var esc: float = ALTURA_ALVO / altura
-	esc = float(floori(esc)) if (ESCALA_INTEIRA and esc >= 2.0) else esc
-	esc = clampf(esc, 1.0, 8.0)
+	var esc: float = Combate.ESCALA_PIXEL
 
 	# 4) golpes da engine
 	var golpes: Array = []
@@ -346,7 +339,7 @@ static func _nivelar_pes(frames: Array, sids: Array, vazios: Dictionary, zero: b
 const MAX_TICKS_MAGIA := 1200
 
 static func _magia_camada(v: Variant, arquivos: Dictionary, espelha: bool) -> Dictionary:
-	var r := {"frames": [], "cron": []}
+	var r := {"frames": [], "cron": [], "tem_caixas": false}
 	if typeof(v) != TYPE_ARRAY:
 		return r
 	for it in v:
@@ -355,8 +348,22 @@ static func _magia_camada(v: Variant, arquivos: Dictionary, espelha: bool) -> Di
 		var sid: String = str(it.get("sprite", ""))
 		var tem: bool = arquivos.has(sid)
 		var mx: int = int(it.get("x", 0))
+		# boxes do projétil (proj_hitbox / proj_hurtbox) deste quadro da magia
+		var caixas := {}
+		var bq: Variant = it.get("boxes", {})
+		if typeof(bq) == TYPE_DICTIONARY:
+			for tipo in (bq as Dictionary).keys():
+				var lista: Array = []
+				if typeof(bq[tipo]) == TYPE_ARRAY:
+					for b in bq[tipo]:
+						var cx: Array = _caixa(b, espelha)
+						if not cx.is_empty():
+							lista.append(cx)
+				if not lista.is_empty():
+					caixas[str(tipo)] = lista
+					r["tem_caixas"] = true
 		(r["frames"] as Array).append({"sprite": str(arquivos[sid]) if tem else "", "x": -mx if espelha else mx, "y": int(it.get("y", 0)),
-			"ocultar": bool(it.get("ocultar_personagem", false)) and tem})
+			"ocultar": bool(it.get("ocultar_personagem", false)) and tem, "boxes": caixas})
 		for k in range(clampi(int(it.get("ticks", 1)), 1, 600)):
 			if (r["cron"] as Array).size() < MAX_TICKS_MAGIA:
 				(r["cron"] as Array).append((r["frames"] as Array).size() - 1)
@@ -622,6 +629,9 @@ static func _move(nome: String, m: Dictionary, arquivos: Dictionary, tamanhos: D
 		"magia": bool(m.get("magia", false)),
 		"ancora": anc,
 		"magia_cam": _magia_camada(m.get("magia_camada", null), arquivos, espelha),
+		# quadro do golpe em que a magia começa e em que passa a causar dano (índices já da engine)
+		"magia_ini": int(mapa.get(int(m.get("magia_inicio_quadro", 0)), 0)),
+		"magia_dano": int(mapa.get(int(m.get("magia_dano_quadro", m.get("magia_inicio_quadro", 0))), 0)),
 		"sem_bordas": sem_bordas,
 		"desloc": _desloc(m.get("deslocamentos", []), mapa),
 	}

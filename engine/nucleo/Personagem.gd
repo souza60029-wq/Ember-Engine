@@ -95,7 +95,7 @@ const CORPO_ALTURA: float = 120.0
 const ESCALA_MIN: float = 0.5
 const ESCALA_MAX: float = 6.0
 # TAMANHO GERAL dos personagens do formato antigo (multiplica altura_px). Era 2.7; agora 2.0 (cerca de
-# 25% menor). Para personagens do .ember o tamanho é EmberForge.ALTURA_ALVO.
+# 25% menor). Para personagens do .ember o tamanho é Combate.ESCALA_PIXEL.
 const TAMANHO_GERAL: float = 2.0 * Combate.TAMANHO
 const JANELA_PULO_SOMBRA: int = Combate.JANELA_PULO_SOMBRA
 const JANELA_SOMBRA_ARQUIVO: int = 15   # pulos do .ember: ticks desde que o analógico esteve para baixo
@@ -182,7 +182,8 @@ var pulse_ocioso: int = 0
 var flatline: bool = false
 # --- Ember Forge: dados por frame (boxes, ticks, magia) ---
 var forge: Dictionary = {}
-var escala_sprite: float = TAMANHO_GERAL
+var escala_sprite: float = TAMANHO_GERAL   # desenho e boxes do .ember (Combate.ESCALA_PIXEL)
+var escala_fisica: float = TAMANHO_GERAL   # px do sprite -> px de mundo em movimento (Combate.ESCALA_FISICA)
 var agachado: bool = false
 var ar_tempo: int = 0
 var parado_t: int = 0
@@ -233,6 +234,7 @@ func definir_forge(f: Dictionary, esc: float) -> void:
 	_res_cache = {}
 	escala = clampf(esc, ESCALA_MIN, ESCALA_MAX)
 	escala_sprite = escala
+	escala_fisica = Combate.ESCALA_FISICA
 
 
 func tem_forge() -> bool:
@@ -439,10 +441,34 @@ func magia_anexada() -> Dictionary:
 		return {}
 	var mc: Dictionary = m.get("magia_cam", {})
 	var cron: Array = mc.get("cron", [])
-	var t: int = maxi(tempo - 1, 0)
-	if t >= cron.size():
+	var t: int = maxi(tempo - 1, 0) - magia_ticks(m).x      # a camada só começa no quadro marcado
+	if t < 0 or t >= cron.size():
 		return {}
 	return (mc["frames"] as Array)[int(cron[t])]
+
+
+# Ticks do golpe em que a magia COMEÇA (x) e em que passa a CAUSAR DANO (y): a primeira vez que o quadro
+# marcado na Forge aparece na linha do tempo do golpe (com repetições, se houver).
+func magia_ticks(m: Dictionary) -> Vector2i:
+	if m.has("_magia_t"):
+		return m["_magia_t"]
+	var ini: int = int(m.get("magia_ini", 0))
+	var dano: int = int(m.get("magia_dano", ini))
+	var ti: int = -1
+	var td: int = -1
+	var lim: int = (m["cron"] as Array).size() + (m.get("cron_loop", []) as Array).size() + 2
+	if lim > 2:
+		for t in range(lim):
+			var i: int = _idx_cron(m, t)
+			if ti < 0 and i == ini:
+				ti = t
+			if td < 0 and i == dano:
+				td = t
+			if ti >= 0 and td >= 0:
+				break
+	var r := Vector2i(maxi(ti, 0), maxi(td, 0))
+	m["_magia_t"] = r
+	return r
 
 
 # Solta a magia no frame marcado com a tag "solta".
@@ -740,12 +766,12 @@ func _vel_andar(frente_: bool) -> float:
 	var a: Dictionary = _cfg("andar")
 	if a.is_empty():
 		return VEL_ANDAR if frente_ else VEL_ANDAR * Combate.VEL_ANDAR_COSTAS
-	return float(a["frente" if frente_ else "tras"]) * escala_sprite
+	return float(a["frente" if frente_ else "tras"]) * escala_fisica
 
 
 func _vel_correr() -> float:
 	var c: Dictionary = _cfg("corrida")
-	return Combate.VEL_CORRER if c.is_empty() else float(c["vel"]) * escala_sprite
+	return Combate.VEL_CORRER if c.is_empty() else float(c["vel"]) * escala_fisica
 
 
 # Direção do analógico que ativa um movimento contínuo (andando_frente, andando_costas, agachado).
@@ -1353,7 +1379,7 @@ func _aplicar_deslocamento() -> void:
 			for i in range(int(q["de"]), mini(int(q["ate"]), frames.size() - 1) + 1):
 				soma += maxi(int(frames[i]["ticks"]), 1)
 			if soma > 0:
-				extra += float(q["dist_px"]) / float(soma) / DT * escala_sprite * frente
+				extra += float(q["dist_px"]) / float(soma) / DT * escala_fisica * frente
 	if _recuo_t > 0:
 		extra += _recuo_vx
 		_recuo_t -= 1
@@ -1376,7 +1402,7 @@ func iniciar_recuo(res: String) -> void:
 		return
 	var frente: float = 1.0 if direita else -1.0
 	_recuo_t = n
-	_recuo_vx = -float(r["recuo_px"]) / float(n) / DT * escala_sprite * frente
+	_recuo_vx = -float(r["recuo_px"]) / float(n) / DT * escala_fisica * frente
 
 
 func _mult_vel() -> float:
@@ -1550,12 +1576,12 @@ func _processar_decolagem(dir: Vector2) -> void:
 	if _pulo_atual != "" and not dados_pulo.is_empty():
 		# Pulo do arquivo: altura (px), ticks no ar e avanço (px) vêm da Forge. Parábola simétrica.
 		var t_ar: float = float(int(dados_pulo["ticks"])) * DT
-		var altura: float = float(dados_pulo["altura"]) * escala_sprite
+		var altura: float = float(dados_pulo["altura"]) * escala_fisica
 		_pulo_ticks = int(dados_pulo["ticks"])
 		_grav = 8.0 * altura / (t_ar * t_ar)
 		vel.y = -4.0 * altura / t_ar
 		var lado: float = 0.0 if absf(pulo_direcao_x) < 0.1 else signf(pulo_direcao_x)
-		vel.x = lado * float(dados_pulo["avanco"]) * escala_sprite / t_ar * _mult_vel()
+		vel.x = lado * float(dados_pulo["avanco"]) * escala_fisica / t_ar * _mult_vel()
 	else:
 		_pulo_ticks = 0
 		_grav = GRAVIDADE
@@ -1578,7 +1604,7 @@ func _iniciar_esquiva(dir: Vector2, backdash: bool = false) -> void:
 	# Backdash usa sua configuração; esquiva via ESQ usa roll, para frente e para trás.
 	var cfg: Dictionary = _cfg("backdash" if backdash else "roll")
 	var ticks: int = int(cfg["ticks"]) if not cfg.is_empty() else ESQUIVA_FRAMES
-	_esq_vel = ESQUIVA_VEL if cfg.is_empty() else float(cfg["dist"]) * escala_sprite / (float(ticks) * DT)
+	_esq_vel = ESQUIVA_VEL if cfg.is_empty() else float(cfg["dist"]) * escala_fisica / (float(ticks) * DT)
 	esquiva_trava = ticks + ESQUIVA_RECARGA
 	eventos.append({"tipo": "esquiva", "golpe": {}})
 	estado = Estado.ESQUIVANDO
@@ -1850,8 +1876,8 @@ func receber_acerto(g: Dictionary, dano: float) -> void:
 # Bloco hit: dx (px para trás, negativo puxa), dy (px para cima). O deslize termina em dx porque a
 # velocidade horizontal cai 15% por tick.
 func _aplicar_hit(hit: Dictionary) -> void:
-	vel.x = _empurrao_base() * float(hit["dx"]) * escala_sprite * 0.15 / DT
-	var dy: float = float(hit["dy"]) * escala_sprite
+	vel.x = _empurrao_base() * float(hit["dx"]) * escala_fisica * 0.15 / DT
+	var dy: float = float(hit["dy"]) * escala_fisica
 	if dy > 0.0:
 		no_chao = true
 		_grav = GRAVIDADE

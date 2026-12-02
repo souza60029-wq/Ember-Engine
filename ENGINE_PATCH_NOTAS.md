@@ -21,11 +21,13 @@ Não foi compilado nem rodado (sem Godot aqui): só revisão manual + conferênc
 - Backdash NÃO é invulnerável nem atravessa o oponente (`esquivando_invulneravel()`); a esquiva ESQ continua invulnerável. Tempo do backdash = `config.backdash.ticks`; tempo da esquiva (frente e trás) = `config.roll.ticks`.
 
 ## Tamanho, pulos
-- `EmberForge.ALTURA_ALVO` 240 -> 213.6 (-11%).
+- Tamanho: escala de pixel única para todos os personagens (valor único `Combate.ESCALA_SPRITES` = 2.38 em `engine/nucleo/Combate.gd`; `ESCALA_PIXEL` é só alias). Sem normalizar pela altura do "parado". Pulos, andar, corrida, esquiva, deslocamento e empurrão usam `escala_fisica` (inalterada).
 - Pulos pelo analógico (o `input` dos pulos no arquivo não é mais usado): 7/8/9 e soltar = normal, manter = alto; baixo (1/2/3) até 15 ticks antes de subir = sombra baixo (soltar) / sombra alto (manter). "Manter" = ainda segurando cima quando acaba `saida_ticks`. Funciona também sem comandos de golpe no arquivo.
 
 ## Engine atualizada (zip 60972d2f)
-- Altura -11%: `Combate.ALTURA_BASE` 240 -> 213.6.
+- Altura -11%: ver "Tamanho" acima.
 - Câmera: o limite de distância entre os lutadores agora é do próprio jogo (`Luta._limitar_distancia`): quem se afasta além do que cabe na tela com zoom mínimo é barrado e o oponente NÃO é empurrado. A câmera só acompanha (centro dos dois, zoom nunca mais fechado do que o necessário) e nunca move lutador.
 - Direção digital: cada eixo do analógico é -1/0/+1 (`Luta._digital`, limiar 0,5). Sem velocidade "meio termo".
 - Pulos pelo analógico (veja acima), `magia_camada` (ADENDO_MAGIA_CAMADA.md).
+
+- Magia: `magia_inicio_quadro` (quando a camada da magia começa) e `magia_dano_quadro` (quando a hitbox do projétil passa a causar dano) são lidos do .ember. As boxes `proj_hitbox`/`proj_hurtbox` vêm da própria camada (`magia_camada[].boxes`); sem boxes na camada, cai no formato antigo (boxes dos quadros do personagem). Hitbox só machuca a partir do tick `magia_dano`; a hurtbox do projétil não é limitada.

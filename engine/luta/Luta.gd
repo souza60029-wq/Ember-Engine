@@ -326,18 +326,45 @@ func _proj_quadro(pj: Dictionary) -> Dictionary:
 	return pj["frames"][int(cron[maxi(t, 0)])]
 
 
+# Tempo do golpe (em ticks) em que o projétil está: tick da soltura + idade.
+func _proj_tempo(pj: Dictionary) -> int:
+	return int(pj["t0"]) + maxi(int(pj["t"]) - 1, 0)
+
+
+# Quadro da camada da magia que o projétil mostra agora (a camada toca em repetição); {} = nenhum.
+func _proj_camada(pj: Dictionary) -> Dictionary:
+	var mc: Dictionary = pj.get("magia_cam", {})
+	var cr: Array = mc.get("cron", [])
+	if cr.is_empty():
+		return {}
+	var lt: int = maxi(_proj_tempo(pj) - int(pj.get("mt_ini", 0)), 0) % cr.size()
+	return (mc["frames"] as Array)[int(cr[lt])]
+
+
 func _proj_rects(pj: Dictionary, tipo: String) -> Array:
 	var r: Array = []
 	if not pj.get("forge", false):
 		if tipo == "proj_hitbox":
 			r.append(Rect2((pj["pos"] as Vector2) - (pj["tam"] as Vector2) * 0.5, pj["tam"]))
 		return r
-	var f: Dictionary = _proj_quadro(pj)
-	if f.is_empty():
-		return r
 	var o: Vector2 = (pj["origem"] as Vector2) + (pj["desloc"] as Vector2)
 	var frente: float = float(pj["frente"])
 	var esc: float = float(pj["esc"])
+	if bool((pj.get("magia_cam", {}) as Dictionary).get("tem_caixas", false)):
+		# Boxes do projétil vêm da CAMADA DA MAGIA; a hitbox só causa dano a partir do quadro marcado (active).
+		if tipo == "proj_hitbox" and _proj_tempo(pj) < int(pj["mt_dano"]):
+			return r
+		var lc: Dictionary = _proj_camada(pj)
+		if lc.is_empty():
+			return r
+		for b in (lc["boxes"] as Dictionary).get(tipo, []):
+			var wc: float = float(b[2]) * esc
+			var xc: float = float(b[0]) * esc
+			r.append(Rect2(o.x + xc if frente > 0.0 else o.x - xc - wc, o.y + (float(b[1]) + float(pj.get("dy", 0.0))) * esc, wc, float(b[3]) * esc))
+		return r
+	var f: Dictionary = _proj_quadro(pj)
+	if f.is_empty():
+		return r
 	for b in (f["boxes"] as Dictionary).get(tipo, []):
 		var w: float = float(b[2]) * esc
 		var x: float = float(b[0]) * esc
@@ -373,6 +400,7 @@ func _criar_projetil_forge(p, ev: Dictionary) -> void:
 		"alcance": float(tag["alcance"]), "dur": int(tag.get("dur_ticks", 90)), "desloc": Vector2.ZERO, "golpe": g, "pasta": pasta1 if p == p1 else pasta2,
 		# camada da magia (linha do tempo própria): continua animando de onde estava quando foi solta
 		"magia_cam": m.get("magia_cam", {}), "t0": int(ev.get("t0", 0)), "dy": float((lista[int(ev["idx"])] as Dictionary).get("dy", 0)),
+		"mt_ini": p.magia_ticks(m).x, "mt_dano": p.magia_ticks(m).y,
 	})
 
 
@@ -465,9 +493,8 @@ func _desenhar_projetil_forge(pj: Dictionary) -> void:
 	var ccron: Array = mcam.get("cron", [])
 	if not ccron.is_empty():
 		# Camada da magia do arquivo: toca em repetição a partir do tick em que foi solta.
-		var lt: int = (int(pj["t0"]) + maxi(int(pj["t"]) - 1, 0)) % ccron.size()
-		var lf: Dictionary = (mcam["frames"] as Array)[int(ccron[lt])]
-		if str(lf["sprite"]) != "":
+		var lf: Dictionary = _proj_camada(pj)
+		if not lf.is_empty() and str(lf["sprite"]) != "":
 			var tex_c: Texture2D = Sprites.textura(str(pj["pasta"]) + str(lf["sprite"]))
 			if tex_c != null:
 				var pos_c: Vector2 = o + Vector2(float(lf["x"]) * float(pj["frente"]), float(lf["y"]) + float(pj.get("dy", 0.0))) * esc
