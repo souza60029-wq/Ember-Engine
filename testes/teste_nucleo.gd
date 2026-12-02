@@ -785,3 +785,18 @@ func _testar_magia_camada() -> void:
 	var cb: Dictionary = EmberForge._magia_camada([{"sprite": "s1", "x": 0, "y": 0, "ticks": 2, "boxes": {"proj_hitbox": [{"x": 5, "y": -20, "w": 30, "h": 40}]}}], arq, false)
 	_checar("magia_camada: lê boxes do projétil e marca tem_caixas", bool(cb["tem_caixas"]) and (cb["frames"][0]["boxes"] as Dictionary).has("proj_hitbox"))
 	_checar("magia_camada: sem boxes => tem_caixas falso (usa o formato antigo)", not bool(mc["tem_caixas"]))
+	var cy: Dictionary = EmberForge._magia_camada([
+		{"sprite": "s1", "ticks": 3, "fase": "surgir"}, {"sprite": "s2", "ticks": 2, "fase": "ativa"},
+		{"sprite": "s1", "ticks": 4, "fase": "some"}, {"sprite": "s2", "ticks": 5, "fase": "acerto"}], arq, false,
+		{"magia_ciclo": true, "magia_ativa_ticks": 7})
+	var ci: Dictionary = cy["ciclo"]
+	_checar("ciclo da magia: ticks por fase (3 surgir, 2 ativa, 4 some, 5 acerto)", (ci["surgir"] as Array).size() == 3 and (ci["ativa"] as Array).size() == 2 and (ci["some"] as Array).size() == 4 and (ci["acerto"] as Array).size() == 5)
+	_checar("ciclo da magia: duração da fase ativa vem do arquivo", int(ci["dura"]) == 7)
+	_checar("ciclo da magia: sem magia_ciclo no arquivo = sem ciclo (formato antigo)", (EmberForge._magia_camada([{"sprite": "s1", "ticks": 2}], arq, false, {})["ciclo"] as Dictionary).is_empty())
+	var cz: Dictionary = EmberForge._magia_camada([
+		{"sprite": "s1", "ticks": 2, "fase": "surgir"}, {"sprite": "s2", "ticks": 3, "fase": "ativa"}, {"sprite": "s1", "ticks": 1, "fase": "some"}], arq, false,
+		{"magia_ciclo": true, "magia_ativa_ticks": 10, "magia_fases_seq": {"surgir": [0, 0, 0], "ativa": [1], "some": [2], "acerto": []},
+		"magia_movimento": {"modo": "viaja", "vx": 300, "vy": 0, "alcance": 200}, "magia_acertos": {"quantos": 3, "intervalo_ticks": 8},
+		"magia_some_se": ["parede", "lixo"], "magia_segue_dono": true})["ciclo"]
+	_checar("ciclo da magia: repetição desenrolada (surgir 3x2 ticks)", (cz["surgir"] as Array).size() == 6)
+	_checar("ciclo da magia: movimento, acertos e some_se lidos", bool(cz["viaja"]) and absf(float(cz["vx"]) - 300.0) < 0.001 and int(cz["hits"]) == 3 and int(cz["intervalo"]) == 8 and (cz["some_se"] as Array) == ["parede"] and bool(cz["segue"]))

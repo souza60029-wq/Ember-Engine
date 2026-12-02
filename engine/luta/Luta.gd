@@ -222,6 +222,9 @@ func _tocar_eventos(p, id: String) -> void:
 		if tipo == "projetil_forge":
 			_criar_projetil_forge(p, ev)
 			continue
+		if tipo == "magia_ciclo":
+			_criar_magia_ciclo(p, ev)
+			continue
 		if tipo == "quick":
 			rastros.append({"foto": _pre[0 if p == p1 else 1], "t": RASTRO_SEG})
 		if audio == null or not _sons_ligados():
@@ -334,6 +337,11 @@ func _proj_tempo(pj: Dictionary) -> int:
 # Quadro da camada da magia que o projétil mostra agora (a camada toca em repetição); {} = nenhum.
 func _proj_camada(pj: Dictionary) -> Dictionary:
 	var mc: Dictionary = pj.get("magia_cam", {})
+	if pj.get("ciclo", false):
+		var inf: Dictionary = _ciclo_info(pj)
+		if inf.is_empty() or int(inf["idx"]) < 0:
+			return {}
+		return (mc["frames"] as Array)[int(inf["idx"])]
 	var cr: Array = mc.get("cron", [])
 	if cr.is_empty():
 		return {}
@@ -352,7 +360,11 @@ func _proj_rects(pj: Dictionary, tipo: String) -> Array:
 	var esc: float = float(pj["esc"])
 	if bool((pj.get("magia_cam", {}) as Dictionary).get("tem_caixas", false)):
 		# Boxes do projétil vêm da CAMADA DA MAGIA; a hitbox só causa dano a partir do quadro marcado (active).
-		if tipo == "proj_hitbox" and _proj_tempo(pj) < int(pj["mt_dano"]):
+		if tipo == "proj_hitbox" and pj.get("ciclo", false):
+			var inf: Dictionary = _ciclo_info(pj)
+			if inf.is_empty() or int(inf["fase"]) != 1 or int(pj["estado"]) != 0 or int(pj.get("cd", 0)) > 0:
+				return r                 # só a fase ATIVA causa dano (e não durante o intervalo entre acertos)
+		elif tipo == "proj_hitbox" and _proj_tempo(pj) < int(pj["mt_dano"]):
 			return r
 		var lc: Dictionary = _proj_camada(pj)
 		if lc.is_empty():
@@ -404,10 +416,158 @@ func _criar_projetil_forge(p, ev: Dictionary) -> void:
 	})
 
 
+# Magia com ciclo de vida (Forge): nasce na âncora no quadro marcado e fica no lugar:
+# surgir (sem dano) → ativa (loop, causa dano, dura "dura" ticks) → some (ninguém tocou: toca e desaparece) | acerto (tocou: dano + animação).
+func _criar_magia_ciclo(p, ev: Dictionary) -> void:
+	if projeteis.size() >= MAX_PROJETEIS:
+		return
+	var m: Dictionary = ev["move"]
+	var dg: Dictionary = ev["golpe"]
+	var g: Dictionary = Formato.padrao_golpe()
+	g["nome"] = "Magia"
+	g["dano"] = int(dg.get("dano", 80))
+	g["dano_pct"] = float(dg.get("dano_pct", -1.0))
+	g["forca"] = int(dg.get("forca", 2))
+	g["nivel"] = str(dg.get("nivel", "mid"))
+	var dados: Dictionary = dados1 if p == p1 else dados2
+	var lista: Array = m["frames"]
+	projeteis.append({
+		"dono": p, "forge": true, "ciclo": true, "estado": 0, "t_est": 0, "acertos": 0, "cd": 0, "ult": "", "origem": p.pos, "frente": 1.0 if p.direita else -1.0, "esc": p.escala_sprite,
+		"flip": p.direita != (str(dados.get("olhando", "direita")) == "esquerda"),
+		"frames": [], "cron": [], "t": 0, "modo": "fica", "vx": 0.0, "vy": 0.0, "alcance": 0.0, "dur": 0,
+		"desloc": Vector2.ZERO, "golpe": g, "pasta": pasta1 if p == p1 else pasta2,
+		"magia_cam": m.get("magia_cam", {}), "t0": 0, "dy": float((lista[int(ev["idx"])] as Dictionary).get("dy", 0)),
+		"mt_ini": 0, "mt_dano": 0,
+	})
+
+
+# Fase e quadro da camada da magia agora: {"fase": 0-3, "idx": quadro, "k": tick dentro da fase} ou {} (acabou).
+func _ciclo_info(pj: Dictionary) -> Dictionary:
+	var cc: Dictionary = (pj["magia_cam"] as Dictionary).get("ciclo", {})
+	if cc.is_empty():
+		return {}
+	if int(pj.get("estado", 0)) == 1:
+		var ac: Array = cc["acerto"]
+		var ka: int = int(pj["t_est"])
+		return {"fase": 3, "idx": int(ac[ka]), "k": ka} if ka < ac.size() else {}
+	if int(pj.get("estado", 0)) == 2:            # a fase Ativa foi cortada (parede, chão, alcance, dono apanhou): toca o Some
+		var sf: Array = cc["some"]
+		var kf: int = int(pj["t_est"])
+		return {"fase": 2, "idx": int(sf[kf]), "k": kf} if kf < sf.size() else {}
+	var t: int = maxi(int(pj["t"]) - 1, 0)
+	var su: Array = cc["surgir"]
+	if t < su.size():
+		return {"fase": 0, "idx": int(su[t]), "k": t}
+	t -= su.size()
+	var dura: int = int(cc["dura"])
+	var at: Array = cc["ativa"]
+	if t < dura:
+		return {"fase": 1, "idx": int(at[t % at.size()]), "k": t} if not at.is_empty() else {"fase": 1, "idx": -1, "k": t}
+	t -= dura
+	var so: Array = cc["some"]
+	return {"fase": 2, "idx": int(so[t]), "k": t} if t < so.size() else {}
+
+
+# Sons do quadro atual da magia ("inicio" quando o quadro aparece, "acertar" quando acerta).
+func _som_magia(pj: Dictionary, quando: String) -> void:
+	var audio: Node = get_node("/root/Audio") if has_node("/root/Audio") else null
+	if audio == null or not _sons_ligados():
+		return
+	var inf: Dictionary = _ciclo_info(pj)
+	if inf.is_empty() or int(inf["idx"]) < 0:
+		return
+	var f: Dictionary = ((pj["magia_cam"] as Dictionary)["frames"] as Array)[int(inf["idx"])]
+	var id: String = id1 if pj["dono"] == p1 else id2
+	for s in f.get("sons", []):
+		if str(s["quando"]) == quando:
+			audio.tocar("", id, str(s["arquivo"]), float(s["vol"]))
+
+
+# Corta a fase Ativa e vai para a animação Some. Devolve true se não há Some (a magia acaba na hora).
+func _magia_some(pj: Dictionary) -> bool:
+	pj["estado"] = 2
+	pj["t_est"] = 0
+	return _ciclo_info(pj).is_empty()
+
+
+func _passo_magia_ciclo(pj: Dictionary) -> void:
+	var cc: Dictionary = (pj["magia_cam"] as Dictionary).get("ciclo", {})
+	var dono = pj["dono"]
+	var alvo = dono.oponente
+	var fim: bool = false
+	if bool(cc.get("segue", false)):
+		pj["origem"] = dono.pos
+	var est: int = int(pj["estado"])
+	if est != 0:
+		pj["t_est"] = int(pj["t_est"]) + 1
+		fim = _ciclo_info(pj).is_empty()
+	else:
+		pj["t"] = int(pj["t"]) + 1
+		pj["cd"] = maxi(int(pj["cd"]) - 1, 0)
+		var inf: Dictionary = _ciclo_info(pj)
+		if inf.is_empty():
+			fim = true
+		elif int(inf["fase"]) == 1:
+			# movimento (só na fase Ativa)
+			if bool(cc.get("viaja", false)):
+				pj["desloc"] = (pj["desloc"] as Vector2) + Vector2(float(cc["vx"]) * float(pj["frente"]), float(cc["vy"])) * DT
+				if float(cc["alcance"]) > 0.0 and absf((pj["desloc"] as Vector2).x) >= float(cc["alcance"]):
+					fim = _magia_some(pj)
+			# "Some se…"
+			if not fim and int(pj["estado"]) == 0:
+				var sai: Array = cc.get("some_se", [])
+				var o: Vector2 = (pj["origem"] as Vector2) + (pj["desloc"] as Vector2)
+				var corta: bool = false
+				if sai.has("parede") and (o.x <= 0.0 or o.x >= Combate.LARGURA_CENARIO):
+					corta = true
+				if sai.has("chao"):
+					var lf: Dictionary = _proj_camada(pj)
+					if not lf.is_empty() and (pj["desloc"] as Vector2).y > 0.0 and o.y + (float(lf["y"]) + float(pj.get("dy", 0.0))) * float(pj["esc"]) >= Combate.CHAO_Y:
+						corta = true
+				if sai.has("dono_apanha") and [5, 6, 9, 12].has(int(dono.estado)):    # GOLPEADO, CAIDO, KO, GUARDA_QUEBRADA
+					corta = true
+				if corta:
+					fim = _magia_some(pj)
+		if not fim and int(pj["estado"]) == 0:
+			inf = _ciclo_info(pj)
+			if not inf.is_empty():
+				var hurt_proj: Array = _proj_rects(pj, "proj_hurtbox")
+				if not hurt_proj.is_empty():
+					if _alguma_colide(alvo.hit_rects(), hurt_proj):
+						fim = true
+					for ot in projeteis:
+						if ot != pj and ot["dono"] != dono and _alguma_colide(_proj_rects(ot, "proj_hitbox"), hurt_proj):
+							fim = true
+				if not fim and int(inf["fase"]) == 1 and int(pj["cd"]) <= 0 and _alguma_colide(_proj_rects(pj, "proj_hitbox"), alvo.hurt_rects()):
+					var res: String = alvo.resultado_para(pj["golpe"])
+					if res != "nada":
+						_aplicar_acerto(dono, alvo, pj["golpe"], res)
+						_som_magia(pj, "acertar")
+						pj["acertos"] = int(pj["acertos"]) + 1
+						if int(pj["acertos"]) >= int(cc.get("hits", 1)):
+							pj["estado"] = 1               # gastou os acertos: toca a animação Acerto
+							pj["t_est"] = 0
+							fim = _ciclo_info(pj).is_empty()
+						else:
+							pj["cd"] = int(cc.get("intervalo", 12))
+	# som de início do quadro (quando o quadro da magia muda)
+	if not fim:
+		var iv: Dictionary = _ciclo_info(pj)
+		if not iv.is_empty():
+			var chave: String = "%d:%d" % [int(iv["fase"]), int(iv["idx"])]
+			if chave != str(pj["ult"]):
+				pj["ult"] = chave
+				_som_magia(pj, "inicio")
+	pj["morto"] = fim
+
+
 func _passo_projeteis_forge() -> void:
 	for it in projeteis:
 		var pj: Dictionary = it
 		if not pj.get("forge", false):
+			continue
+		if pj.get("ciclo", false):
+			_passo_magia_ciclo(pj)
 			continue
 		pj["t"] = int(pj["t"]) + 1
 		var modo: String = str(pj["modo"])

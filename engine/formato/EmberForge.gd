@@ -338,8 +338,15 @@ static func _nivelar_pes(frames: Array, sids: Array, vazios: Dictionary, zero: b
 # "cron" tem o índice do quadro para cada tick. Quadro sem sprite = a camada fica vazia naquele trecho.
 const MAX_TICKS_MAGIA := 1200
 
-static func _magia_camada(v: Variant, arquivos: Dictionary, espelha: bool) -> Dictionary:
-	var r := {"frames": [], "cron": [], "tem_caixas": false}
+const FASES_MAGIA := ["surgir", "ativa", "some", "acerto"]
+
+# meta = o próprio golpe do arquivo: "magia_ciclo", "magia_ativa_ticks".
+# Com ciclo, "ciclo" traz o índice do quadro por tick de cada fase: surgir (sem dano) → ativa (loop, causa dano,
+# dura "dura" ticks) → some (ninguém tocou: toca e a magia desaparece) | acerto (tocou: toca e acaba).
+static func _magia_camada(v: Variant, arquivos: Dictionary, espelha: bool, meta: Dictionary = {}, sons_arq: Dictionary = {}) -> Dictionary:
+	var r := {"frames": [], "cron": [], "tem_caixas": false, "ciclo": {}}
+	var fases: Array = [[], [], [], []]
+	var ticks_f: Array = []
 	if typeof(v) != TYPE_ARRAY:
 		return r
 	for it in v:
@@ -363,10 +370,43 @@ static func _magia_camada(v: Variant, arquivos: Dictionary, espelha: bool) -> Di
 					caixas[str(tipo)] = lista
 					r["tem_caixas"] = true
 		(r["frames"] as Array).append({"sprite": str(arquivos[sid]) if tem else "", "x": -mx if espelha else mx, "y": int(it.get("y", 0)),
-			"ocultar": bool(it.get("ocultar_personagem", false)) and tem, "boxes": caixas})
+			"ocultar": bool(it.get("ocultar_personagem", false)) and tem, "boxes": caixas,
+			"sons": _sons_frame(it.get("sons", null), sons_arq)})
+		ticks_f.append(clampi(int(it.get("ticks", 1)), 1, 600))
+		var fi: int = maxi(FASES_MAGIA.find(str(it.get("fase", "ativa"))), 0) if typeof(it.get("fase", "ativa")) == TYPE_STRING else 1
 		for k in range(clampi(int(it.get("ticks", 1)), 1, 600)):
 			if (r["cron"] as Array).size() < MAX_TICKS_MAGIA:
 				(r["cron"] as Array).append((r["frames"] as Array).size() - 1)
+			if (fases[fi] as Array).size() < MAX_TICKS_MAGIA:
+				(fases[fi] as Array).append((r["frames"] as Array).size() - 1)
+	if bool(meta.get("magia_ciclo", false)):
+		# A Forge manda a ordem real dos quadros de cada fase (já com as repetições desenroladas).
+		var sq: Variant = meta.get("magia_fases_seq", null)
+		if typeof(sq) == TYPE_DICTIONARY:
+			for n in range(4):
+				var lista_f: Array = []
+				var seq: Variant = (sq as Dictionary).get(FASES_MAGIA[n], [])
+				if typeof(seq) == TYPE_ARRAY:
+					for ix in seq:
+						var q: int = int(ix)
+						if q >= 0 and q < ticks_f.size():
+							for k in range(int(ticks_f[q])):
+								if lista_f.size() < MAX_TICKS_MAGIA:
+									lista_f.append(q)
+				fases[n] = lista_f
+		var mov: Dictionary = meta.get("magia_movimento", {}) if typeof(meta.get("magia_movimento", null)) == TYPE_DICTIONARY else {}
+		var ace: Dictionary = meta.get("magia_acertos", {}) if typeof(meta.get("magia_acertos", null)) == TYPE_DICTIONARY else {}
+		var sai: Array = []
+		if typeof(meta.get("magia_some_se", null)) == TYPE_ARRAY:
+			for s in meta["magia_some_se"]:
+				if ["parede", "chao", "dono_apanha"].has(str(s)):
+					sai.append(str(s))
+		r["ciclo"] = {"surgir": fases[0], "ativa": fases[1], "some": fases[2], "acerto": fases[3],
+			"dura": clampi(int(meta.get("magia_ativa_ticks", 60)), 1, 1800),
+			"viaja": str(mov.get("modo", "fica")) == "viaja", "vx": float(mov.get("vx", 400)), "vy": float(mov.get("vy", 0)),
+			"alcance": float(mov.get("alcance", 0)), "hits": clampi(int(ace.get("quantos", 1)), 1, 30),
+			"intervalo": clampi(int(ace.get("intervalo_ticks", 12)), 1, 120), "some_se": sai,
+			"segue": bool(meta.get("magia_segue_dono", false))}
 	return r
 
 
@@ -628,7 +668,7 @@ static func _move(nome: String, m: Dictionary, arquivos: Dictionary, tamanhos: D
 		"derivado": der,
 		"magia": bool(m.get("magia", false)),
 		"ancora": anc,
-		"magia_cam": _magia_camada(m.get("magia_camada", null), arquivos, espelha),
+		"magia_cam": _magia_camada(m.get("magia_camada", null), arquivos, espelha, m, sons_arq),
 		# quadro do golpe em que a magia começa e em que passa a causar dano (índices já da engine)
 		"magia_ini": int(mapa.get(int(m.get("magia_inicio_quadro", 0)), 0)),
 		"magia_dano": int(mapa.get(int(m.get("magia_dano_quadro", m.get("magia_inicio_quadro", 0))), 0)),

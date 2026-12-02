@@ -192,6 +192,7 @@ var reacao_nivel: String = "mid"
 var _hist: Array = []
 var _hist_golpes: Array = []
 var _ult_idx_tag: int = -1
+var _magia_nasceu: bool = false     # magia com ciclo de vida: já nasceu neste golpe
 var _solta_tick: int = -1           # tick do golpe em que a magia foi solta (-1 = ainda presa / sem magia)
 # Blocos de golpe: movimento programado, sons por sprite e encadeamento.
 var _mov_frames: int = 0
@@ -440,6 +441,8 @@ func magia_anexada() -> Dictionary:
 	if m.is_empty():
 		return {}
 	var mc: Dictionary = m.get("magia_cam", {})
+	if not (mc.get("ciclo", {}) as Dictionary).is_empty():
+		return {}                  # com ciclo de vida a magia é uma entidade própria (nasce no quadro marcado)
 	var cron: Array = mc.get("cron", [])
 	var t: int = maxi(tempo - 1, 0) - magia_ticks(m).x      # a camada só começa no quadro marcado
 	if t < 0 or t >= cron.size():
@@ -482,10 +485,16 @@ func _forge_tags() -> void:
 	if cron.is_empty():
 		return
 	var idx: int = _idx_cron(m, maxi(tempo - 1, 0))
+	var ciclo: bool = not ((m.get("magia_cam", {}) as Dictionary).get("ciclo", {}) as Dictionary).is_empty()
+	if ciclo and not _magia_nasceu and maxi(tempo - 1, 0) >= magia_ticks(m).x:
+		_magia_nasceu = true
+		eventos.append({"tipo": "magia_ciclo", "golpe": golpe_atual, "move": m, "idx": idx, "t0": maxi(tempo - 1, 0)})
 	if idx == _ult_idx_tag:
 		return
 	_ult_idx_tag = idx
 	for t in (m["frames"][idx]["tags"] as Array):
+		if ciclo:
+			break                  # com ciclo, "Soltar magia" não é usado
 		if str(t["k"]) == "solta":
 			if _solta_tick < 0:
 				_solta_tick = maxi(tempo - 1, 0)
@@ -1294,6 +1303,7 @@ func _executar(g: Dictionary, encadeado: bool = false) -> void:
 	golpe_acertou = false
 	_ult_idx_tag = -1
 	_solta_tick = -1
+	_magia_nasceu = false
 	estado = Estado.ATACANDO
 	tempo = 0
 	total_ataque = int(g["startup"]) + int(g["active"]) + int(g["recovery"])
