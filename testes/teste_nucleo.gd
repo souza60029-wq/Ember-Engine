@@ -638,6 +638,7 @@ func _testar_charge_e_config() -> void:
 	c.resetar(300.0, true)
 	c.forge = cfg
 	c.escala_sprite = 2.0
+	c.escala_fisica = 2.0
 	c.atualizar(Vector2(1, 0), _sem_botoes())
 	c.atualizar(Vector2.ZERO, _sem_botoes())
 	c.atualizar(Vector2(1, 0), _sem_botoes())
@@ -649,6 +650,7 @@ func _testar_charge_e_config() -> void:
 	d.resetar(300.0, true)
 	d.forge = cfg
 	d.escala_sprite = 2.0
+	d.escala_fisica = 2.0
 	d.atualizar(Vector2(1, 0), _sem_botoes())
 	for i in 40:
 		d.atualizar(Vector2.ZERO, _sem_botoes())
