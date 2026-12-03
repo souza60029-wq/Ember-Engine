@@ -35,6 +35,7 @@ func _init() -> void:
 	_testar_deslocamento_e_bordas()
 	_testar_pulos_analogico()
 	_testar_magia_camada()
+	_testar_queda_paredes()
 	print("Resultado: %d ok, %d falha(s)" % [passou, falhas])
 	quit(1 if falhas > 0 else 0)
 
@@ -637,7 +638,6 @@ func _testar_charge_e_config() -> void:
 	c.resetar(300.0, true)
 	c.forge = cfg
 	c.escala_sprite = 2.0
-	c.escala_fisica = 2.0
 	c.atualizar(Vector2(1, 0), _sem_botoes())
 	c.atualizar(Vector2.ZERO, _sem_botoes())
 	c.atualizar(Vector2(1, 0), _sem_botoes())
@@ -649,7 +649,6 @@ func _testar_charge_e_config() -> void:
 	d.resetar(300.0, true)
 	d.forge = cfg
 	d.escala_sprite = 2.0
-	d.escala_fisica = 2.0
 	d.atualizar(Vector2(1, 0), _sem_botoes())
 	for i in 40:
 		d.atualizar(Vector2.ZERO, _sem_botoes())
@@ -662,7 +661,6 @@ func _testar_charge_e_config() -> void:
 	e.resetar(300.0, true)
 	e.forge = cfg
 	e.escala_sprite = 2.0
-	e.escala_fisica = 2.0
 	e.atualizar(Vector2(-1, 0), _sem_botoes())
 	e.atualizar(Vector2.ZERO, _sem_botoes())
 	e.atualizar(Vector2(-1, 0), _sem_botoes())
@@ -800,3 +798,22 @@ func _testar_magia_camada() -> void:
 		"magia_some_se": ["parede", "lixo"], "magia_segue_dono": true})["ciclo"]
 	_checar("ciclo da magia: repetição desenrolada (surgir 3x2 ticks)", (cz["surgir"] as Array).size() == 6)
 	_checar("ciclo da magia: movimento, acertos e some_se lidos", bool(cz["viaja"]) and absf(float(cz["vx"]) - 300.0) < 0.001 and int(cz["hits"]) == 3 and int(cz["intervalo"]) == 8 and (cz["some_se"] as Array) == ["parede"] and bool(cz["segue"]))
+
+
+func _testar_queda_paredes() -> void:
+	print("Queda, levantar e paredes da câmera")
+	_checar("hit vazio continua vazio (usa o padrão da engine)", Formato._hit({}).is_empty())
+	_checar("hit preenchido é lido", int(Formato._hit({"dx": 40, "dy": 0, "tempo_ticks": 12})["tempo"]) == 12)
+	var cq: Dictionary = EmberForge._config({"queda": {"caido_ticks": 50, "levantando_ticks": 25, "acertavel_ticks": 10}})["queda"]
+	_checar("config.queda lida", int(cq["caido"]) == 50 and int(cq["levantando"]) == 25 and int(cq["acertavel"]) == 10)
+	var par: Array = _novo_par()
+	var a = par[0]
+	a.resetar(500.0, true)
+	a.parede_esq = 480.0
+	a.parede_dir = 1400.0
+	_checar("na_parede: usa a borda da câmera, não a do cenário", a.na_parede() == false)
+	a.pos.x = 481.0
+	_checar("na_parede: encostou na borda da câmera", a.na_parede())
+	a.pos.x = 100.0
+	a._aplicar_fisica()
+	_checar("física prende o personagem na parede da câmera", absf(a.pos.x - 480.0) < 0.01)

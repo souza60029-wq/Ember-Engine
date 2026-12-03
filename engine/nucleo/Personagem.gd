@@ -199,6 +199,9 @@ var _mov_frames: int = 0
 var _mov_vx: float = 0.0
 # Deslocamento do Forge ("deslocamentos"): extra somado à velocidade do golpe.
 var _desl_vx: float = 0.0      # o que foi somado em vel.x no tick anterior
+var parede_esq: float = LIMITE_ESQ   # paredes = bordas visíveis da câmera (a Luta atualiza todo tick)
+var parede_dir: float = LIMITE_DIR
+var _levanta_costas: bool = false    # caiu de costas: levanta com levantando_costas
 var _recuo_t: int = 0          # ticks de recuo que faltam (ao acertar / ao bloquear)
 var _recuo_vx: float = 0.0     # velocidade do recuo (px/s, já com escala e direção)
 var _cadeia: int = 0
@@ -289,7 +292,9 @@ func nome_move() -> String:
 				return "caindo_tras"
 			return "caindo_rolando" if reacao == "rasteira" else "caindo_frente"
 		Estado.LEVANTANDO:
-			return "roll_back" if _roll_back else "levantando_frente"
+			if _roll_back:
+				return "roll_back"
+			return "levantando_costas" if _levanta_costas else "levantando_frente"
 		Estado.ESQUIVANDO:
 			if _esq_backdash:
 				return "backdash"
@@ -319,6 +324,16 @@ func move_resolvido(nome: String) -> Dictionary:
 			cadeia.append("pulando")
 		"andando_costas":
 			cadeia.append("defesa_neutra")
+		"levantando_costas":
+			cadeia.append("levantando_frente")
+		"levantando_frente":
+			cadeia.append("levantando_costas")
+		"caindo_tras":
+			cadeia.append("caindo_frente")
+		"caindo_rolando", "caindo_imposing", "rebatido", "rebatido_parede":
+			cadeia.append("caindo_frente")
+		"hit_overhead", "hit_low":
+			cadeia.append("hit_mid")
 		"roll_back":
 			cadeia.append("backdash")
 			cadeia.append("roll")
@@ -354,17 +369,23 @@ static func _idx_cron(m: Dictionary, t: int) -> int:
 func quadro_forge() -> Dictionary:
 	if forge.is_empty():
 		return {}
-	var nome: String = nome_move()
-	var m: Dictionary = move_resolvido(nome)
+	var m: Dictionary = move_resolvido(nome_move())
+	var i: int = _indice_forge(m)
+	return {} if i < 0 else (m["frames"] as Array)[i]
+
+
+# Índice do frame do move m que está na tela agora (-1 = nenhum).
+func _indice_forge(m: Dictionary) -> int:
 	if m.is_empty():
-		return {}
+		return -1
+	var nome: String = nome_move()
 	var cron: Array = m["cron"]
 	var n: int = cron.size()
 	if n == 0 and (m.get("cron_loop", []) as Array).is_empty():
-		return {}
+		return -1
 	var frames: Array = m["frames"]
 	if bool(m.get("dinamico", false)) and estado != Estado.ATACANDO:
-		return frames[clampi(_cur_i if nome == _anim_nome else 0, 0, frames.size() - 1)]
+		return clampi(_cur_i if nome == _anim_nome else 0, 0, frames.size() - 1)
 	var t: int = 0
 	if estado == Estado.ATACANDO:
 		t = tempo - 1
@@ -378,7 +399,7 @@ func quadro_forge() -> Dictionary:
 		t = _anim_t
 	else:
 		t = tempo
-	return frames[_idx_cron(m, t)]
+	return _idx_cron(m, t)
 
 
 func _rects_forge(f: Dictionary, tipo: String, origem: Vector2 = Vector2.INF) -> Array:
@@ -665,6 +686,19 @@ func _cfg(nome: String) -> Dictionary:
 
 
 # Ticks que um comando cumprido enquanto o personagem não podia agir fica guardado (config.buffer_ticks).
+# Tempos de queda do config (padrões da Forge); sem config usa as constantes da engine.
+func _t_caido(blowoff: bool) -> int:
+	var q: Dictionary = _cfg("queda")
+	if q.is_empty():
+		return CAIDO_BLOWOFF if blowoff else CAIDO_FRAMES
+	return maxi(int(q["caido"]), CAIDO_BLOWOFF if blowoff else 1)
+
+
+func _t_levantando() -> int:
+	var q: Dictionary = _cfg("queda")
+	return LEVANTAR_FRAMES if q.is_empty() else int(q["levantando"])
+
+
 func _buffer() -> int:
 	return int((forge.get("config", {}) as Dictionary).get("buffer", 0))
 
@@ -822,12 +856,17 @@ func _prox_pronto(f: Dictionary) -> bool:
 	return _prox_espera > int(p["espera"])
 
 
+# Parede = borda visível da câmera (limitada ao cenário).
+func na_parede() -> bool:
+	return pos.x <= maxf(parede_esq, LIMITE_ESQ) + 1.0 or pos.x >= minf(parede_dir, LIMITE_DIR) - 1.0
+
+
 func _prox_ok(p: Dictionary) -> bool:
 	var sub: String = str(p["sub"])
 	match str(p["se"]):
 		"colisao":
 			if sub == "parede":
-				return pos.x <= LIMITE_ESQ + 1.0 or pos.x >= LIMITE_DIR - 1.0
+				return na_parede()
 			if sub == "chao":
 				return not no_chao
 			if sub == "oponente":
@@ -953,7 +992,7 @@ func _parar_ok(lista: Array) -> bool:
 				if not bool(_bt_antes.get(v, false)):
 					return true
 			"colisao":
-				if v == "parede" and (pos.x <= LIMITE_ESQ + 1.0 or pos.x >= LIMITE_DIR - 1.0):
+				if v == "parede" and na_parede():
 					return true
 				if v == "chao" and not no_chao:
 					return true
@@ -1033,6 +1072,7 @@ func altura_corpo() -> float:
 
 func resetar(x: float, olhando_direita: bool) -> void:
 	pos = Vector2(x, CHAO_Y)
+	_levanta_costas = false
 	vel = Vector2.ZERO
 	no_chao = false
 	direita = olhando_direita
@@ -1170,6 +1210,7 @@ func atualizar(dir: Vector2, apertados: Dictionary) -> void:
 		Estado.LEVANTANDO, Estado.ESQUIVANDO, Estado.PARRY, Estado.GUARDA_QUEBRADA:
 			_processar_temporizado()
 	parado_t = parado_t + 1 if (estado == Estado.PARADO and not agachado) else 0
+	_deslocar_animacao()
 	_aplicar_fisica()
 	_atualizar_anim()
 
@@ -1396,6 +1437,32 @@ func _aplicar_deslocamento() -> void:
 	if extra != 0.0:
 		vel.x += extra
 		_desl_vx = extra
+
+
+# "deslocamentos" (quadros) em qualquer estado que não seja golpe: anda dist_px durante os quadros de..ate
+# da animação que está tocando (andar, pular, cair, levantar, esquiva, reações...). Move pos direto.
+func _deslocar_animacao() -> void:
+	if forge.is_empty() or estado == Estado.ATACANDO or estado == Estado.KO:
+		return
+	var m: Dictionary = move_resolvido(nome_move())
+	if m.is_empty() or not m.has("desloc"):
+		return
+	var qs: Array = (m["desloc"] as Dictionary)["quadros"]
+	if qs.is_empty():
+		return
+	var idx: int = _indice_forge(m)
+	if idx < 0:
+		return
+	var frames: Array = m["frames"]
+	var frente: float = 1.0 if direita else -1.0
+	for q in qs:
+		if idx < int(q["de"]) or idx > int(q["ate"]):
+			continue
+		var soma: int = 0
+		for i in range(int(q["de"]), mini(int(q["ate"]), frames.size() - 1) + 1):
+			soma += maxi(int(frames[i]["ticks"]), 1)
+		if soma > 0:
+			pos.x += float(q["dist_px"]) / float(soma) * escala_fisica * frente
 
 
 # Chamado pela Luta quando este personagem acerta ("acerto") ou é bloqueado ("bloqueio") em
@@ -1642,6 +1709,7 @@ func _processar_temporizado() -> void:
 
 func _processar_caido(apertados: Dictionary) -> void:
 	tempo += 1
+	var costas_agora: bool = _queda_tras
 	if not arremessado:
 		vel.x *= 0.85
 	var esq_agora: bool = bool((_hist_bt[_hist_bt.size() - 1] as Dictionary).get("ESQ", false))
@@ -1657,6 +1725,7 @@ func _processar_caido(apertados: Dictionary) -> void:
 	if not _modo_arquivo and caido_recuperavel and apertados.get("ESQ", false) and barra.valor >= CUSTO_LEVANTAR:
 		barra.gastar(CUSTO_LEVANTAR)
 		_limpar_reacoes()
+		_levanta_costas = costas_agora
 		estado = Estado.LEVANTANDO
 		tempo = 0
 		duracao = ESQUIVA_FRAMES
@@ -1664,9 +1733,10 @@ func _processar_caido(apertados: Dictionary) -> void:
 		return
 	if tempo >= duracao and not arremessado:
 		_limpar_reacoes()
+		_levanta_costas = costas_agora
 		estado = Estado.LEVANTANDO
 		tempo = 0
-		duracao = LEVANTAR_FRAMES
+		duracao = _t_levantando()
 		vel.x = 0.0
 
 
@@ -1751,6 +1821,9 @@ func resultado_para(g: Dictionary) -> String:
 		return "nada"
 	var antichao: bool = g["antichao"]
 	if estado == Estado.CAIDO:
+		var qd: Dictionary = _cfg("queda")
+		if not qd.is_empty() and tempo > int(qd["acertavel"]):
+			return "nada"
 		return "acerto" if antichao else "nada"
 	if antichao:
 		return "nada"
@@ -1851,7 +1924,7 @@ func receber_acerto(g: Dictionary, dano: float) -> void:
 	var hit: Dictionary = g.get("hit", {})
 	if knock:
 		estado = Estado.CAIDO
-		duracao = CAIDO_BLOWOFF if blowoff else CAIDO_FRAMES
+		duracao = _t_caido(blowoff)
 		caido_recuperavel = not (blowoff or parede or _tem_prop(g, "no_recovery"))
 		for p in g.get("props", []):
 			if str(p["k"]) == "queda" and str(p["estagio"]) == "tras":
@@ -1859,11 +1932,13 @@ func receber_acerto(g: Dictionary, dano: float) -> void:
 		vel.x = 0.0 if era_caido else _empurrao_base() * 120.0
 		if parede:
 			var dir: float = _direcao_para_longe()
-			var alvo: float = LIMITE_DIR if dir > 0.0 else LIMITE_ESQ
+			var pe2: float = maxf(parede_esq, LIMITE_ESQ)
+			var pd2: float = minf(parede_dir, LIMITE_DIR)
+			var alvo: float = pd2 + 40.0 if dir > 0.0 else pe2 - 40.0
 			_wall = true
 			duracao = 150
 			_ricochete = _tem_prop(g, "ricochete")
-			_wall_prox = 1.0 - clampf(absf(alvo - pos.x) / Combate.ZONA_PAREDE, 0.0, 1.0)
+			_wall_prox = 1.0 - clampf(absf((pd2 if dir > 0.0 else pe2) - pos.x) / Combate.ZONA_PAREDE, 0.0, 1.0)
 			_lancar_arco(alvo, ARREMESSO_FRAMES)
 		elif blowoff:
 			_arremessar()
@@ -1899,12 +1974,15 @@ func _aplicar_hit(hit: Dictionary) -> void:
 func _arremessar() -> void:
 	var dir: float = _direcao_para_longe()
 	# Perto da parede = a menos de ZONA_PAREDE dela, no lado para onde é jogado.
-	var perto_da_parede: bool = (dir > 0.0 and LIMITE_DIR - pos.x <= Combate.ZONA_PAREDE) or (dir < 0.0 and pos.x - LIMITE_ESQ <= Combate.ZONA_PAREDE)
+	var pe: float = maxf(parede_esq, LIMITE_ESQ)
+	var pd: float = minf(parede_dir, LIMITE_DIR)
+	var perto_da_parede: bool = (dir > 0.0 and pd - pos.x <= Combate.ZONA_PAREDE) or (dir < 0.0 and pos.x - pe <= Combate.ZONA_PAREDE)
 	var alvo: float
 	if perto_da_parede:
-		alvo = LIMITE_DIR if dir > 0.0 else LIMITE_ESQ
+		# um pouco além da parede da câmera: a câmera anda e o clamp garante o contato
+		alvo = pd + 40.0 if dir > 0.0 else pe - 40.0
 	else:
-		alvo = clampf(pos.x + dir * ARREMESSO_DISTANCIA, LIMITE_ESQ, LIMITE_DIR)
+		alvo = clampf(pos.x + dir * ARREMESSO_DISTANCIA, pe, pd)
 	_lancar_arco(alvo, ARREMESSO_FRAMES)
 
 
@@ -1931,9 +2009,9 @@ func _ricochete_para_oponente() -> void:
 	_ricochete = false
 	_ricochete_volta = true
 	_wall = false
-	var alvo: float = oponente.pos.x if oponente != null else (LIMITE_ESQ + LIMITE_DIR) * 0.5
+	var alvo: float = oponente.pos.x if oponente != null else (parede_esq + parede_dir) * 0.5
 	var altura: float = minf(110.0 + 260.0 * _wall_prox, CHAO_Y - 40.0)
-	_lancar_arco(clampf(alvo, LIMITE_ESQ, LIMITE_DIR), 44, altura)
+	_lancar_arco(clampf(alvo, maxf(parede_esq, LIMITE_ESQ), minf(parede_dir, LIMITE_DIR)), 44, altura)
 
 
 # Onde o golpe pegou, pela altura do centro da hitbox: baixo, medio ou alto.
@@ -2018,7 +2096,7 @@ func _aplicar_fisica() -> void:
 				vel.x = 0.0
 			if estado == Estado.PULANDO:
 				estado = Estado.PARADO
-	pos.x = clampf(pos.x, LIMITE_ESQ, LIMITE_DIR)
+	pos.x = clampf(pos.x, maxf(parede_esq, LIMITE_ESQ), minf(parede_dir, LIMITE_DIR))
 
 
 func nome_estado() -> String:

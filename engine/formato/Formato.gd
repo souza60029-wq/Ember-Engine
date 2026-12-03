@@ -177,7 +177,7 @@ static func _props(v) -> Array:
 
 # Bloco Hit: {dx, dy, tempo (ticks)}. Vazio = padrões da engine.
 static func _hit(v) -> Dictionary:
-	if typeof(v) != TYPE_DICTIONARY:
+	if typeof(v) != TYPE_DICTIONARY or (v as Dictionary).is_empty():
 		return {}
 	return {"dx": clampf(float(v.get("dx", 0.0)), -600.0, 600.0), "dy": clampf(float(v.get("dy", 0.0)), -300.0, 600.0),
 		"tempo": clampi(int(v.get("tempo", v.get("tempo_ticks", 16))), 1, 300)}

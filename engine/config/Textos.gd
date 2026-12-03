@@ -31,10 +31,26 @@ const TABELA := {
 	"menu_editar": {"pt": "Editar", "en": "Edit"},
 	"menu_colecionaveis": {"pt": "Colecionáveis", "en": "Collectibles"},
 	"musica_tocando": {"pt": "Tocando", "en": "Now playing"},
-	"aviso_titulo": {"pt": "AVISO", "en": "NOTICE"},
-	"aviso_corpo": {
-		"pt": "Este jogo é um projeto de fã, feito sem fins lucrativos.\n\nO criador do jogo não é dono dos personagens, músicas, nomes e demais obras que possam aparecer aqui, e não possui os direitos sobre eles. Todos os direitos pertencem aos seus respectivos titulares, e nenhuma ligação ou apoio deles é afirmado.\n\nAs artes geradas com inteligência artificial usadas neste jogo também não são de propriedade do criador.\n\nA Ember Engine é apenas uma engine (motor) para criar jogos de luta. Ela não contém nem distribui personagens, músicas ou artes de terceiros: tudo o que aparece no jogo foi adicionado por quem o criou.",
-		"en": "This game is a fan project, made without profit.\n\nThe game's creator does not own the characters, music, names or other works that may appear here, and does not hold the rights to them. All rights belong to their respective owners, and no connection or endorsement from them is claimed.\n\nThe AI-generated artwork used in this game is also not owned by the creator.\n\nEmber Engine is only an engine for making fighting games. It does not contain or distribute third-party characters, music or art: everything shown in the game was added by whoever made it."
+	"aviso_titulo": {"pt": "AVISO LEGAL", "en": "LEGAL NOTICE"},
+	"aviso_s1_t": {"pt": "PROJETO DE FÃ", "en": "FAN PROJECT"},
+	"aviso_s1_c": {
+		"pt": "Este jogo é um projeto de fã, sem fins lucrativos, e não tem vínculo com os titulares de direitos dos personagens ou das obras exibidas.",
+		"en": "This game is a non-profit fan project and has no affiliation with the rights holders of the characters or works shown."
+	},
+	"aviso_s2_t": {"pt": "DIREITOS DE TERCEIROS", "en": "THIRD-PARTY RIGHTS"},
+	"aviso_s2_c": {
+		"pt": "Personagens, músicas, nomes e demais obras que aparecem aqui pertencem aos seus respectivos titulares. O criador do jogo não detém esses direitos, e nenhum apoio ou endosso dos titulares é afirmado.",
+		"en": "Characters, music, names and other works shown here belong to their respective owners. The game's creator does not hold these rights, and no support or endorsement from the owners is claimed."
+	},
+	"aviso_s3_t": {"pt": "CONTEÚDO GERADO POR IA", "en": "AI-GENERATED CONTENT"},
+	"aviso_s3_c": {
+		"pt": "As artes geradas com inteligência artificial usadas neste jogo não são de propriedade do criador.",
+		"en": "AI-generated artwork used in this game is not owned by the creator."
+	},
+	"aviso_s4_t": {"pt": "SOBRE A EMBER ENGINE", "en": "ABOUT EMBER ENGINE"},
+	"aviso_s4_c": {
+		"pt": "A Ember Engine é apenas um motor para criar jogos de luta. Ela não contém nem distribui personagens, músicas ou artes de terceiros: todo o conteúdo foi adicionado por quem criou o jogo, que é o único responsável por ele.",
+		"en": "Ember Engine is only an engine for making fighting games. It does not contain or distribute third-party characters, music or art: all content was added by whoever made the game, who is solely responsible for it."
 	},
 	"cfg_jogo": {"pt": "Jogo", "en": "Game"},
 	"cfg_tela": {"pt": "Tela", "en": "Display"},

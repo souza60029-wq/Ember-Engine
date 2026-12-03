@@ -835,6 +835,7 @@ func _reiniciar_luta() -> void:
 	_dist_ant = 340.0
 	_pos_ant = [p1.pos.x, p2.pos.x]
 	_cam_zoom = _zoom_alvo(340.0)
+	_definir_paredes()
 	p1.oponente = p2
 	p2.oponente = p1
 	mask1 = _mascara_vazia()
@@ -968,6 +969,18 @@ func _atualizar_camera() -> void:
 	if lo <= hi:
 		_cam_x = clampf(_cam_x, lo, hi)
 	_cam_x = clampf(_cam_x, meia, Combate.LARGURA_CENARIO - meia)
+	_definir_paredes()
+
+
+# As paredes da luta são as bordas visíveis da câmera (com a margem da tela), limitadas ao cenário.
+func _definir_paredes() -> void:
+	var meia2: float = VIEW_W / _cam_zoom * 0.5
+	var m2: float = Combate.MARGEM_TELA / _cam_zoom
+	var esq: float = maxf(_cam_x - meia2 + m2, Combate.LIMITE_ESQ)
+	var dir: float = minf(_cam_x + meia2 - m2, Combate.LIMITE_DIR)
+	for p in [p1, p2]:
+		p.parede_esq = esq
+		p.parede_dir = dir
 
 
 # Canto de cima e à esquerda da área vista, no mundo. A base da tela fica presa à base do cenário.

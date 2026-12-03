@@ -31,3 +31,6 @@ Não foi compilado nem rodado (sem Godot aqui): só revisão manual + conferênc
 - Pulos pelo analógico (veja acima), `magia_camada` (ADENDO_MAGIA_CAMADA.md).
 
 - Magia: `magia_inicio_quadro` (quando a camada da magia começa) e `magia_dano_quadro` (quando a hitbox do projétil passa a causar dano) são lidos do .ember. As boxes `proj_hitbox`/`proj_hurtbox` vêm da própria camada (`magia_camada[].boxes`); sem boxes na camada, cai no formato antigo (boxes dos quadros do personagem). Hitbox só machuca a partir do tick `magia_dano`; a hurtbox do projétil não é limitada.
+
+## 0.6.0
+Ver ADENDO_QUEDA_PAREDES_UPDATE.md (paredes da câmera, deslocamentos, levantar costas/frente, tempos de queda, atualização OTA, compartilhar iOS, abertura e aviso legal).

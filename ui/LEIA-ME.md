@@ -6,7 +6,7 @@ Tudo é opcional: sem arte, a engine desenha formas simples no lugar.
 | Tela | Arquivo | Observação |
 |---|---|---|
 | 1. "Feito com Ember Engine" | `ui/ember/fundo.png` + `ui/ember/logo.png` | As duas imagens juntas formam a tela: o fundo ocupa a tela toda e a logo fica centralizada por cima. Separadas para você usar em outras telas. |
-| 2. Título + AVISO | `ui/fundo_titulo.png` | Arte de fundo da tela "toque na tela / aperte start". O aviso de projeto de fã aparece em um painel escuro sobre a arte (texto em `engine/config/Textos.gd`, chaves `aviso_titulo` e `aviso_corpo`). |
+| 2. Título + AVISO | `ui/fundo_titulo.png` | Arte de fundo da tela "toque na tela / aperte start". O aviso de projeto de fã aparece em um painel escuro sobre a arte (texto em `engine/config/Textos.gd`, chaves `aviso_titulo` e `aviso_s1_t` … `aviso_s4_c` (quatro seções)). |
 | 3. Menu | veja abaixo | |
 
 ## Menu (centro inferior; esquerda/direita troca de menu, cima/baixo troca de submenu)

@@ -3,13 +3,18 @@ config_version=5
 [application]
 
 config/name="Ember"
-config/version="0.5.0"
+config/version="0.6.0"
 config/icon="res://Icon.PNG"
+boot_splash/show_image=false
+boot_splash/image="res://ui/ember/preto.png"
+boot_splash/bg_color=Color(0, 0, 0, 1)
+boot_splash/use_filter=false
 run/main_scene="res://engine/inicio/Abertura.tscn"
 config/features=PackedStringArray("4.2")
 
 [autoload]
 
+Atualizador="*res://engine/atualizacao/Atualizador.gd"
 Config="*res://engine/config/Config.gd"
 Video="*res://engine/video/Video.gd"
 Textos="*res://engine/config/Textos.gd"

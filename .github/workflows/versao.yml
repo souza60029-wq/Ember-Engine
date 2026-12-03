@@ -1,0 +1,35 @@
+name: Gerar versao.json
+
+# Roda sozinho no repositório OFICIAL quando você muda o arquivo VERSAO ou qualquer .gd da engine.
+# Você só edita o arquivo VERSAO (1ª linha = número da versão; demais linhas = notas) pelo celular.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "VERSAO"
+      - "engine/**"
+
+permissions:
+  contents: write
+
+jobs:
+  versao:
+    if: github.repository == 'souza60029-wq/Ember-Engine'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Gerar versao.json
+        run: |
+          VERSAO=$(head -n 1 VERSAO | tr -d '\r ')
+          ARGS=()
+          while IFS= read -r linha; do
+            linha=$(echo "$linha" | tr -d '\r')
+            if [ -n "$linha" ]; then ARGS+=(--nota "$linha"); fi
+          done < <(tail -n +2 VERSAO)
+          python3 ferramentas/gerar_versao.py --versao "$VERSAO" --repositorio "${{ github.repository }}" "${ARGS[@]}"
+      - name: Commit
+        run: |
+          git config user.name "github-actions"
+          git config user.email "actions@github.com"
+          git add versao.json project.godot
+          git diff --cached --quiet || (git commit -m "versao.json automático" && git push)

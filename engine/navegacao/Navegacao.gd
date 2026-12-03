@@ -7,6 +7,7 @@ const CENA_LUTA := "res://engine/luta/Luta.tscn"
 const CENA_SELECAO := "res://engine/selecao/Selecao.tscn"
 const CENA_EXPORTAR := "res://engine/exportar/TelaExportar.tscn"
 const Fonte = preload("res://engine/nucleo/Fonte.gd")
+const Recebidos = preload("res://engine/formato/Recebidos.gd")
 const FADE_INICIAL := 1.2
 const FADE_SAIDA := 0.35
 const FADE_ENTRADA := 0.35
@@ -70,10 +71,62 @@ func _ready() -> void:
 	_tween.tween_property(_cobertura, "modulate:a", 0.0, FADE_INICIAL)
 	_tween.tween_callback(_liberar)
 
+	# Personagens .ember enviados de fora (Compartilhar da Forge): importa ao abrir e ao voltar para o app.
+	_checar_recebidos.call_deferred()
 	# O HUD do sistema (Configurações > Tela) é carregado depois e nunca atrapalha a abertura do app.
 	_criar_hud.call_deferred()
 	# Segurança: se a tela continuar preta sem nenhuma troca em andamento, libera.
 	get_tree().create_timer(4.0).timeout.connect(_seguranca)
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_IN or what == NOTIFICATION_APPLICATION_RESUMED:
+		_checar_recebidos.call_deferred()
+
+
+func _checar_recebidos() -> void:
+	var rs: Array = Recebidos.processar()
+	if rs.is_empty():
+		return
+	var ok: int = 0
+	var msg: String = ""
+	for r in rs:
+		if bool(r["ok"]):
+			ok += 1
+			msg = "Personagem recebido: %s" % str(r["nome"])
+		else:
+			msg = "Não deu para importar %s: %s" % [str(r["nome"]), str(r["erro"])]
+	if ok > 0:
+		var cat: Node = get_node_or_null("/root/Catalogo")
+		if cat != null:
+			cat.recarregar()
+	if rs.size() > 1:
+		msg = "%d personagens recebidos (%d com erro)" % [ok, rs.size() - ok] if ok < rs.size() else "%d personagens recebidos" % ok
+	aviso_rapido(msg)
+
+
+# Mensagem curta no topo da tela (some sozinha).
+func aviso_rapido(texto: String) -> void:
+	var rotulo := Label.new()
+	rotulo.text = texto
+	rotulo.add_theme_font_size_override("font_size", 18)
+	rotulo.add_theme_color_override("font_color", Color.WHITE)
+	var caixa := StyleBoxFlat.new()
+	caixa.bg_color = Color(0.08, 0.08, 0.1, 0.92)
+	caixa.border_color = Color(1.0, 0.45, 0.1)
+	caixa.set_border_width_all(2)
+	caixa.set_corner_radius_all(8)
+	caixa.set_content_margin_all(10)
+	rotulo.add_theme_stylebox_override("normal", caixa)
+	rotulo.position = Vector2(240.0, 24.0)
+	rotulo.size = Vector2(480.0, 0.0)
+	rotulo.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	rotulo.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	add_child(rotulo)
+	var tw := create_tween()
+	tw.tween_interval(3.0)
+	tw.tween_property(rotulo, "modulate:a", 0.0, 0.5)
+	tw.tween_callback(rotulo.queue_free)
 
 
 func _criar_hud() -> void:

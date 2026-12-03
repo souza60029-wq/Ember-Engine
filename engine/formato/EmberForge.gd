@@ -272,6 +272,10 @@ static func _config(v: Variant) -> Dictionary:
 		r["backdash"] = {"janela": clampi(int(c["backdash"].get("janela_ticks", 15)), 1, 60), "dist": clampf(float(c["backdash"].get("distancia_px", 90.0)), 0.0, 1500.0), "ticks": clampi(int(c["backdash"].get("ticks", 20)), 1, 120)}
 	if typeof(c.get("roll", null)) == TYPE_DICTIONARY:
 		r["roll"] = {"dist": clampf(float(c["roll"].get("distancia_px", 110.0)), 0.0, 1500.0), "ticks": clampi(int(c["roll"].get("ticks", 26)), 1, 120)}
+	if typeof(c.get("queda", null)) == TYPE_DICTIONARY:
+		var q: Dictionary = c["queda"]
+		r["queda"] = {"caido": clampi(int(q.get("caido_ticks", 36)), 1, 600), "levantando": clampi(int(q.get("levantando_ticks", 18)), 1, 600),
+			"acertavel": clampi(int(q.get("acertavel_ticks", 90)), 0, 600)}
 	if c.has("buffer_ticks"):
 		r["buffer"] = clampi(int(c["buffer_ticks"]), 0, 30)
 	return r

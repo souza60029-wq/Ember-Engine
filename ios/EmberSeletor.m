@@ -7,6 +7,7 @@
 
 #import <UIKit/UIKit.h>
 #import <PhotosUI/PhotosUI.h>
+#import <objc/runtime.h>
 
 #pragma clang diagnostic ignored "-Wunguarded-availability-new"
 #pragma clang diagnostic ignored "-Wdeprecated-declarations"
@@ -17,6 +18,56 @@ static NSString *EmberDocumentos(void) {
 
 static NSString *EmberPasta(void) {
 	return [EmberDocumentos() stringByAppendingPathComponent:@"seletor"];
+}
+
+// ---- Abrir arquivo .ember vindo de fora (Compartilhar da Forge > Ember, ou Arquivos > Abrir com) ----
+// O iOS chama application:openURL:options: no AppDelegate do Godot. Aqui instalamos esse metodo (ou
+// encadeamos com o que ja existir) e copiamos o arquivo para Documents/recebidos_ember/. O jogo (Navegacao.gd)
+// importa o que estiver nessa pasta ao abrir e ao voltar para o app.
+static BOOL (*EmberAbrirOriginal)(id, SEL, UIApplication *, NSURL *, NSDictionary *) = NULL;
+
+static void EmberReceberArquivo(NSURL *url) {
+	NSString *pasta = [EmberDocumentos() stringByAppendingPathComponent:@"recebidos_ember"];
+	NSFileManager *fm = [NSFileManager defaultManager];
+	[fm createDirectoryAtPath:pasta withIntermediateDirectories:YES attributes:nil error:nil];
+	BOOL acesso = [url startAccessingSecurityScopedResource];
+	NSString *nome = url.lastPathComponent.length > 0 ? url.lastPathComponent : @"personagem.ember";
+	NSString *destino = [pasta stringByAppendingPathComponent:nome];
+	NSInteger n = 1;
+	while ([fm fileExistsAtPath:destino]) {
+		destino = [pasta stringByAppendingPathComponent:[NSString stringWithFormat:@"%ld_%@", (long)n++, nome]];
+	}
+	[fm copyItemAtURL:url toURL:[NSURL fileURLWithPath:destino] error:nil];
+	if (acesso) {
+		[url stopAccessingSecurityScopedResource];
+	}
+}
+
+static BOOL EmberAbrirURL(id self, SEL _cmd, UIApplication *app, NSURL *url, NSDictionary *opcoes) {
+	if (url != nil && url.isFileURL) {
+		EmberReceberArquivo(url);
+		return YES;
+	}
+	if (EmberAbrirOriginal != NULL) {
+		return EmberAbrirOriginal(self, _cmd, app, url, opcoes);
+	}
+	return NO;
+}
+
+static void EmberInstalarAbrirArquivo(void) {
+	id delegado = [UIApplication sharedApplication].delegate;
+	if (delegado == nil) {
+		return;
+	}
+	Class classe = [delegado class];
+	SEL sel = @selector(application:openURL:options:);
+	Method existente = class_getInstanceMethod(classe, sel);
+	if (existente != NULL) {
+		EmberAbrirOriginal = (BOOL (*)(id, SEL, UIApplication *, NSURL *, NSDictionary *))method_getImplementation(existente);
+		method_setImplementation(existente, (IMP)EmberAbrirURL);
+	} else {
+		class_addMethod(classe, sel, (IMP)EmberAbrirURL, "B@:@@@");
+	}
 }
 
 @interface EmberSeletor : NSObject <UIDocumentPickerDelegate, PHPickerViewControllerDelegate>
@@ -30,10 +81,12 @@ static NSString *EmberPasta(void) {
 @implementation EmberSeletor
 
 + (void)load {
+	// queue:nil = executa na hora, antes de o iOS entregar um arquivo que abriu o app.
 	[[NSNotificationCenter defaultCenter] addObserverForName:UIApplicationDidFinishLaunchingNotification
 													  object:nil
-													   queue:[NSOperationQueue mainQueue]
+													   queue:nil
 												  usingBlock:^(NSNotification *nota) {
+		EmberInstalarAbrirArquivo();
 		[[EmberSeletor compartilhado] iniciar];
 	}];
 }
