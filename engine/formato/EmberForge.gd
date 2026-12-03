@@ -160,6 +160,12 @@ static func importar_texto(texto: String, pasta: String) -> Dictionary:
 		if str(mv["nome"]) != "":
 			g["nome"] = str(mv["nome"])
 		g["categoria"] = str(mv["categoria"])
+		g["grupo"] = str(mv["grupo"])
+		# Barra de especial: a Forge manda % da barra (100 = cheia); a engine guarda na escala antiga (x5).
+		g["custo"] = int(round(float(mv["custo_pct"]) / 0.2))
+		g["custo_so_acerto"] = bool(mv["custo_so_acerto"])
+		g["vida_max"] = float(mv["vida_max"])
+		g["zoom"] = mv["zoom"]
 		g["versao"] = str(mv["versao"])
 		g["versao_fraca"] = str(mv["versao_fraca"])
 		g["versao_forte"] = str(mv["versao_forte"])
@@ -254,7 +260,7 @@ static func _lista_texto(v: Variant) -> Array:
 	var r: Array = []
 	if typeof(v) == TYPE_ARRAY:
 		for x in v:
-			r.append(str(x))
+			r.append(str(x).left(20))
 	return r
 
 
@@ -289,10 +295,27 @@ static func _movelist(v: Variant) -> Array:
 	for e in v:
 		if typeof(e) != TYPE_DICTIONARY:
 			continue
-		r.append({"id": str(e.get("id", "")), "nome": str(e.get("nome", "")), "categoria": str(e.get("categoria", "padrao")),
+		r.append({"id": str(e.get("id", "")), "nome": str(e.get("nome", "")), "categoria": Formato.categoria(str(e.get("categoria", "normal")), e.has("custo_barra_pct")),
 			"categoria_nome": str(e.get("categoria_nome", "")), "dano": float(e.get("dano", 0.0)),
+			"grupo": bool(e.get("grupo", false)), "custo_pct": clampf(float(e.get("custo_barra_pct", 0.0)), 0.0, 100.0),
+			"botoes": _lista_texto(e.get("botoes", null)), "quick": _lista_texto(e.get("quick", null)),
+			"variantes": _lista_cmd(e.get("variantes", null)), "cadeia": _lista_cmd(e.get("cadeia", null)),
 			"comando": Formato.normalizar_input(e.get("comando", {})), "comando_texto": str(e.get("comando_texto", "")),
 			"versao": str(e.get("versao", "unica")), "versao_fraca": str(e.get("versao_fraca", "")), "versao_forte": str(e.get("versao_forte", ""))})
+	return r
+
+
+	return r
+
+
+# Variações / passos de cadeia de um grupo da movelist: {id, nome, comando, comando_texto}.
+static func _lista_cmd(v: Variant) -> Array:
+	var r: Array = []
+	if typeof(v) == TYPE_ARRAY:
+		for e in v:
+			if typeof(e) == TYPE_DICTIONARY:
+				r.append({"id": str(e.get("id", "")), "nome": str(e.get("nome", "")), "comando": Formato.normalizar_input(e.get("comando", {})),
+					"comando_texto": str(e.get("comando_texto", ""))})
 	return r
 
 
@@ -438,6 +461,36 @@ static func _desloc(v: Variant, mapa: Dictionary) -> Dictionary:
 		elif k == "ao_acertar" or k == "ao_bloquear":
 			r[k] = {"recuo_px": maxf(float(it.get("recuo_px", 0.0)), 0.0), "ticks": maxi(int(it.get("ticks", 1)), 1)}
 	return r
+
+
+# Zoom da câmera do golpe: {modo 0 in / 1 out, intens (fração: 0,3 = 30%), de, ate (quadros da engine), mantem, curva}. Vazio = sem zoom.
+static func _zoom(v: Variant, mapa: Dictionary) -> Dictionary:
+	if typeof(v) != TYPE_DICTIONARY:
+		return {}
+	var ult: int = -1
+	for k in mapa.keys():
+		ult = maxi(ult, int(mapa[k]))
+	var de: int = int(mapa.get(int(v.get("de", 0)), 0))
+	var ate_f: int = int(v.get("ate", -1))
+	var ate: int = ult if ate_f < 0 else int(mapa.get(ate_f, ult))
+	return {"modo": 1 if str(v.get("modo", "in")) == "out" else 0, "intens": clampf(float(v.get("intensidade_pct", 30.0)), 1.0, 300.0) / 100.0,
+		"de": de, "ate": maxi(ate, de), "mantem": bool(v.get("mantem", false)), "curva": Formato.curva_valida(v.get("curva", null))}
+
+
+# Trava de movimento: {modo "ticks"/"quadros"/"recovery", ticks, de, ate (quadros da engine; -1 = último), quebra: [golpes]}. Vazio = sem trava.
+static func _trava(v: Variant, mapa: Dictionary) -> Dictionary:
+	if typeof(v) != TYPE_DICTIONARY:
+		return {}
+	var modo: String = str(v.get("modo", "recovery"))
+	if not ["ticks", "quadros", "recovery"].has(modo):
+		modo = "recovery"
+	var ate_f: int = int(v.get("ate", -1))
+	var q: Array = []
+	if typeof(v.get("quebra", null)) == TYPE_ARRAY:
+		for n in v["quebra"]:
+			q.append(str(n).left(60))
+	return {"modo": modo, "ticks": clampi(int(v.get("ticks", 20)), 1, 600), "de": int(mapa.get(int(v.get("de", 0)), 0)),
+		"ate": -1 if ate_f < 0 else int(mapa.get(ate_f, -1)), "quebra": q}
 
 
 static func _primeira_hitbox(mv: Dictionary) -> Array:
@@ -656,7 +709,14 @@ static func _move(nome: String, m: Dictionary, arquivos: Dictionary, tamanhos: D
 		"dinamico": dinamico,           # tem "parar_se": a engine anda frame a frame (cursor)
 		"fases": bool(m.get("fases", false)),
 		"nome": str(m.get("nome", "")),
-		"categoria": str(m.get("categoria", "padrao")),
+		"categoria": Formato.categoria(str(m.get("categoria", "normal")), m.has("custo_barra_pct")),
+		"grupo": str(m.get("grupo", "")).left(60),
+		"cadeia_do_grupo": bool(m.get("cadeia_do_grupo", false)),
+		"custo_pct": clampf(float(m.get("custo_barra_pct", 0.0)), 0.0, 100.0),
+		"custo_so_acerto": bool(m.get("gasta_so_ao_acertar", false)),
+		"vida_max": clampf(float(m.get("vida_max_pct", 100.0)), 1.0, 100.0),
+		"zoom": _zoom(m.get("zoom", null), mapa),
+		"trava_mov": _trava(m.get("trava_mov", null), mapa),
 		"versao": str(m.get("versao", "unica")),
 		"versao_fraca": str(m.get("versao_fraca", "")),
 		"versao_forte": str(m.get("versao_forte", "")),

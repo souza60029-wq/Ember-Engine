@@ -36,6 +36,7 @@ func _init() -> void:
 	_testar_pulos_analogico()
 	_testar_magia_camada()
 	_testar_queda_paredes()
+	_testar_grupos_zoom_trava()
 	print("Resultado: %d ok, %d falha(s)" % [passou, falhas])
 	quit(1 if falhas > 0 else 0)
 
@@ -559,7 +560,7 @@ func _testar_forge_v2() -> void:
 	_checar("movelist e ordem vindas da Forge", (fg["movelist"] as Array).size() == 14 and (fg["ordem"] as Array).size() > 20)
 	for g2 in per["golpes"]:
 		if str(g2["forge_move"]) == "charge_hk":
-			_checar("charge_hk: segurar 4, soltar 6, 48 ticks, nome e categoria", int(g2["input"]["charge"]["segurar"]) == 4 and int(g2["input"]["charge"]["soltar"]) == 6 and int(g2["input"]["charge"]["tempo"]) == 48 and str(g2["nome"]) == "Charge hk" and str(g2["categoria"]) == "super_move")
+			_checar("charge_hk: segurar 4, soltar 6, 48 ticks, nome e categoria", int(g2["input"]["charge"]["segurar"]) == 4 and int(g2["input"]["charge"]["soltar"]) == 6 and int(g2["input"]["charge"]["tempo"]) == 48 and str(g2["nome"]) == "Charge hk" and str(g2["categoria"]) == "especial")
 		if str(g2["forge_move"]) == "bola_de_fogo":
 			_checar("bola_de_fogo: versão forte e fraca", str(g2["versao"]) == "forte" and str(g2["versao_fraca"]) == "bola_de_fogo_fraca")
 
@@ -819,3 +820,33 @@ func _testar_queda_paredes() -> void:
 	a.pos.x = 100.0
 	a._aplicar_fisica()
 	_checar("física prende o personagem na parede da câmera", absf(a.pos.x - 480.0) < 0.01)
+
+
+func _testar_grupos_zoom_trava() -> void:
+	print("Categorias, grupos, zoom, trava e barra")
+	_checar("categoria nova valida", Formato.categoria("final", true) == "final" and Formato.categoria("lixo", true) == "normal")
+	_checar("categoria antiga é convertida", Formato.categoria("super_move", false) == "especial" and Formato.categoria("especial", false) == "super" and Formato.categoria("super_especial", false) == "max" and Formato.categoria("padrao", false) == "normal")
+	var cv: Array = Formato.curva_valida([[0, 0], [0.5, 1], [1, 0]])
+	_checar("curva: topo no meio e pontas em zero", absf(Formato.curva_valor(cv, 0.5) - 1.0) < 0.001 and Formato.curva_valor(cv, 0.0) < 0.001 and Formato.curva_valor(cv, 1.0) < 0.001)
+	_checar("curva inválida vira montanha padrão", (Formato.curva_valida(null) as Array).size() == 3)
+	var mapa := {0: 0, 1: 1, 2: 2, 3: 3}
+	var z: Dictionary = EmberForge._zoom({"modo": "out", "intensidade_pct": 80, "de": 1, "ate": -1, "mantem": false, "curva": [[0, 0], [1, 1]]}, mapa)
+	_checar("zoom lido: modo, intensidade em fração e último quadro", int(z["modo"]) == 1 and absf(float(z["intens"]) - 0.8) < 0.001 and int(z["de"]) == 1 and int(z["ate"]) == 3)
+	_checar("sem zoom = vazio", (EmberForge._zoom(null, mapa) as Dictionary).is_empty())
+	var tv: Dictionary = EmberForge._trava({"modo": "quadros", "de": 1, "ate": 2, "quebra": ["soco"]}, mapa)
+	_checar("trava lida: quadros e golpes de quebra", str(tv["modo"]) == "quadros" and int(tv["de"]) == 1 and int(tv["ate"]) == 2 and (tv["quebra"] as Array) == ["soco"])
+	_checar("trava inválida vira recovery", str(EmberForge._trava({"modo": "x"}, mapa)["modo"]) == "recovery")
+	var par: Array = _novo_par()
+	var a = par[0]
+	a.vida = 80.0
+	_checar("vida máxima do FINAL: com 80% não pode usar (limite 30)", not a._vida_ok({"vida_max": 30.0}))
+	a.vida = 25.0
+	_checar("vida máxima do FINAL: com 25% pode usar (limite 30)", a._vida_ok({"vida_max": 30.0}))
+	_checar("sem limite (100) sempre pode", a._vida_ok({"vida_max": 100.0}) and a._vida_ok({}))
+	a.barra.valor = 60.0
+	a._custo_pend = {"golpe": "super_x", "valor": 20.0}
+	a.cobrar_custo_pendente({"forge_move": "outro"})
+	_checar("custo pendente de outro golpe não é cobrado", is_equal_approx(a.barra.valor, 60.0))
+	a.cobrar_custo_pendente({"forge_move": "super_x"})
+	_checar("custo 'só se acertar' é cobrado ao acertar", is_equal_approx(a.barra.valor, 40.0) and a._custo_pend.is_empty())
+	_checar("sem trava, nada é travado", not a._trava_vale() and not a._travado_golpe({"forge_move": "x"}, false))

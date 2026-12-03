@@ -201,6 +201,9 @@ var _mov_vx: float = 0.0
 var _desl_vx: float = 0.0      # o que foi somado em vel.x no tick anterior
 var parede_esq: float = LIMITE_ESQ   # paredes = bordas visíveis da câmera (a Luta atualiza todo tick)
 var parede_dir: float = LIMITE_DIR
+var _trv_nome: String = ""           # move cuja trava de movimento está valendo ("" = nenhuma)
+var _trv_t: int = 0                  # ticks desde que esse move começou
+var _custo_pend: Dictionary = {}     # custo de barra que só é cobrado se o golpe acertar: {golpe, valor}
 var _levanta_costas: bool = false    # caiu de costas: levanta com levantando_costas
 var _recuo_t: int = 0          # ticks de recuo que faltam (ao acertar / ao bloquear)
 var _recuo_vx: float = 0.0     # velocidade do recuo (px/s, já com escala e direção)
@@ -522,7 +525,104 @@ func _forge_tags() -> void:
 			eventos.append({"tipo": "projetil_forge", "golpe": golpe_atual, "move": m, "idx": idx, "tag": t, "t0": maxi(tempo - 1, 0)})
 
 
+# Vida máxima para usar o golpe (FINAL): só sai com a vida (em %) igual ou abaixo de "vida_max".
+func _vida_ok(g: Dictionary) -> bool:
+	var vm: float = float(g.get("vida_max", 100.0))
+	return vm >= 100.0 or vida / VIDA_MAX * 100.0 <= vm
+
+
+# Trava de movimento: vale enquanto o move em andamento (_trv_nome) está dentro da regra dele (ticks, quadros X..Y ou recovery).
+func _trava_vale() -> bool:
+	if _trv_nome == "":
+		return false
+	var tv: Dictionary = _move_ok(_trv_nome).get("trava_mov", {})
+	if tv.is_empty():
+		return false
+	var modo: String = str(tv["modo"])
+	if modo == "ticks":
+		return _trv_t < int(tv["ticks"])
+	if nome_move() != _trv_nome:
+		return false   # saiu da animação: as travas por quadro/recovery terminam
+	var f: Dictionary = quadro_forge()
+	if f.is_empty():
+		return false
+	if modo == "recovery":
+		return str(f.get("fase", "")) == "recovery"
+	var i: int = int(f.get("i", 0))
+	var ate: int = int(tv["ate"])
+	return i >= int(tv["de"]) and (ate < 0 or i <= ate)
+
+
+# Um golpe/ação com estes nomes está travado agora? Quick e os golpes de "quebra" passam por cima da trava.
+func _travado_nome(nomes: Array) -> bool:
+	if not _trava_vale():
+		return false
+	for q in (_move_ok(_trv_nome)["trava_mov"] as Dictionary)["quebra"]:
+		if nomes.has(str(q)):
+			return false
+	return true
+
+
+func _travado_golpe(g: Dictionary, rapido: bool) -> bool:
+	if rapido or not _trava_vale():
+		return false
+	for q in (_move_ok(_trv_nome)["trava_mov"] as Dictionary)["quebra"]:
+		if _eh_golpe(g, str(q)):
+			return false
+	return true
+
+
+# Chamado ao começar uma animação nova: abre a trava do move, ou encerra a anterior.
+func _trv_iniciar(nm: String) -> void:
+	if not _move_ok(nm).get("trava_mov", {}).is_empty():
+		_trv_nome = nm
+		_trv_t = 0
+		return
+	if _trv_nome == "":
+		return
+	var tv: Dictionary = _move_ok(_trv_nome).get("trava_mov", {})
+	var ocioso: bool = estado == Estado.PARADO or estado == Estado.ANDANDO or estado == Estado.DEFENDENDO
+	if tv.is_empty() or str(tv["modo"]) != "ticks" or not ocioso:
+		_trv_nome = ""
+
+
+# Custo de barra "só se acertar": cobrado quando o golpe (ou a magia dele) acerta de verdade.
+func cobrar_custo_pendente(g: Dictionary) -> void:
+	if _custo_pend.is_empty() or str(g.get("forge_move", "")) != str(_custo_pend["golpe"]):
+		return
+	barra.gastar(minf(float(_custo_pend["valor"]), barra.valor))
+	_custo_pend = {}
+
+
+# Zoom da câmera pedido pelo golpe em andamento: {modo, u (0-1 no trecho), curva, intens, mantem} ou {}.
+func zoom_tick() -> Dictionary:
+	if estado != Estado.ATACANDO or golpe_atual.is_empty():
+		return {}
+	var z: Dictionary = golpe_atual.get("zoom", {})
+	if z.is_empty():
+		return {}
+	var m: Dictionary = _move_ok(str(golpe_atual.get("forge_move", "")))
+	if m.is_empty():
+		return {}
+	var cron: Array = m["cron"]
+	var t0: int = -1
+	var t1: int = -1
+	for t in range(cron.size()):
+		var i: int = int(cron[t])
+		if i >= int(z["de"]) and i <= int(z["ate"]):
+			if t0 < 0:
+				t0 = t
+			t1 = t
+	var agora: int = tempo - 1
+	if t0 < 0 or agora < t0:
+		return {}
+	return {"modo": int(z["modo"]), "u": clampf(float(agora - t0) / float(maxi(t1 - t0, 1)), 0.0, 1.0), "curva": z["curva"],
+		"intens": float(z["intens"]), "mantem": bool(z["mantem"])}
+
+
 func _condicoes_ok(g: Dictionary) -> bool:
+	if not _vida_ok(g):
+		return false
 	for c in g.get("condicoes", []):
 		match str(c["k"]):
 			"no_ar":
@@ -772,6 +872,8 @@ func _escolher_golpe_arquivo(apertados: Dictionary, encadeando: bool = false) ->
 			rapido = n >= 0
 		if n < 0:
 			continue
+		if _travado_golpe(d, rapido):
+			continue   # trava de movimento: só Quick e os golpes de "quebra" interrompem
 		var peso: int = n * 2 + (1 if n > 0 else 0)
 		if peso > melhor_peso:
 			melhor_peso = peso
@@ -907,6 +1009,8 @@ func _pulo_final(provisorio: String, alto: bool) -> String:
 
 
 func _limpar_reacoes() -> void:
+	_trv_nome = ""
+	_custo_pend = {}
 	_stun = false
 	_imposing = false
 	_wall = false
@@ -922,6 +1026,7 @@ func _limpar_reacoes() -> void:
 func _atualizar_anim() -> void:
 	if forge.is_empty():
 		return
+	_trv_t += 1
 	if _manter != "" and _cur_fim:
 		_manter = ""
 	var nm: String = nome_move()
@@ -936,6 +1041,7 @@ func _atualizar_anim() -> void:
 		else:
 			_manter = ""
 			_anim_nome = nm
+			_trv_iniciar(nm)
 			_anim_t = 0
 			_cur_i = 0
 			_cur_t = 0
@@ -1073,6 +1179,8 @@ func altura_corpo() -> float:
 func resetar(x: float, olhando_direita: bool) -> void:
 	pos = Vector2(x, CHAO_Y)
 	_levanta_costas = false
+	_trv_nome = ""
+	_custo_pend = {}
 	vel = Vector2.ZERO
 	no_chao = false
 	direita = olhando_direita
@@ -1239,10 +1347,10 @@ func _estado_livre(dir: Vector2, apertados: Dictionary, atras: bool, cima: bool)
 				return
 		if pulos_arquivo and not no_chao:
 			var pulo: String = _escolher_pulo(cima)
-			if pulo != "":
+			if pulo != "" and not _travado_nome(["pulando", "pulando_frente", "pulando_tras"]):
 				_iniciar_decolagem(dir, pulo)
 				return
-		if not no_chao and esquiva_trava == 0:
+		if not no_chao and esquiva_trava == 0 and not _travado_nome(["backdash"]):
 			var bd: Dictionary = _cfg("backdash")
 			# Backdash: 4, solta, 4 dentro da janela (config). Sem config, usa o input [4,4] do move.
 			if (_toque_duplo(4, int(bd["janela"])) if not bd.is_empty() else _entrada_mov("backdash", [4, 4])):
@@ -1253,7 +1361,7 @@ func _estado_livre(dir: Vector2, apertados: Dictionary, atras: bool, cima: bool)
 			# Correr: 6, solta, 6 dentro da janela e mantido. Sem config, usa o input [6,6] do move.
 			if (_toque_duplo(6, int(cr["janela"])) if not cr.is_empty() else (not _move_ok("correndo").is_empty() and _entrada_mov("correndo", [6, 6]))):
 				_correndo = true
-	if apertados.get("ESQ", false) and not no_chao and esquiva_trava == 0:
+	if apertados.get("ESQ", false) and not no_chao and esquiva_trava == 0 and not _travado_nome(["roll", "roll_back"]):
 		_iniciar_esquiva(dir)
 		return
 	if not _modo_arquivo:
@@ -1337,8 +1445,12 @@ func _executar(g: Dictionary, encadeado: bool = false) -> void:
 		carga_tras_t = 0.0
 		carga_baixo_t = 0.0
 	var custo: float = Barra.custo_do_golpe(g)
+	_custo_pend = {}
 	if custo > 0.0:
-		barra.gastar(custo)
+		if bool(g.get("custo_so_acerto", false)):
+			_custo_pend = {"golpe": str(g.get("forge_move", "")), "valor": custo}   # cobrado só se acertar
+		else:
+			barra.gastar(custo)
 	golpe_atual = g.duplicate(true)
 	eventos.append({"tipo": "golpe", "golpe": golpe_atual})
 	golpe_acertou = false

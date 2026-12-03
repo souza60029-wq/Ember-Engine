@@ -68,6 +68,12 @@ var ko_t := 0
 var _cenario: Texture2D = null      # fundo do modo (treino: sala de treino, parte 2)
 var _cam_x: float = Combate.LARGURA_CENARIO * 0.5   # centro da câmera no mundo
 var _cam_zoom: float = 1.0
+# Zoom de efeito dos golpes (bloco Zoom da Forge): fração somada ao zoom da câmera (0,3 = 30% mais perto).
+const ZOOM_FX_MAX := 2.0
+var _zoom_fx: float = 0.0
+var _zoom_fx_alvo: float = 0.0
+var _zoom_fx_out_de: float = 0.0
+var _zfx_ant: Array = [{}, {}]
 var _pos_ant: Array = [0.0, 0.0]   # x dos lutadores no fim do tick anterior (limite de distância)
 var _dist_ant: float = 0.0          # distância entre os lutadores no tick anterior
 
@@ -126,6 +132,7 @@ func _physics_process(_delta: float) -> void:
 	_separar_corpos()
 	_limitar_distancia()
 	_atualizar_camera()
+	_atualizar_zoom_fx()
 	_tocar_eventos(p1, id1)
 	_tocar_eventos(p2, id2)
 	_passo_projeteis()
@@ -835,6 +842,9 @@ func _reiniciar_luta() -> void:
 	_dist_ant = 340.0
 	_pos_ant = [p1.pos.x, p2.pos.x]
 	_cam_zoom = _zoom_alvo(340.0)
+	_zoom_fx = 0.0
+	_zoom_fx_alvo = 0.0
+	_zfx_ant = [{}, {}]
 	_definir_paredes()
 	p1.oponente = p2
 	p2.oponente = p1
@@ -885,6 +895,7 @@ func _aplicar_acerto(atk, dfn, g: Dictionary, res: String) -> void:
 		dfn.receber_bloqueio(g)
 		return
 	atk.emitir_sons_golpe("acertar")
+	atk.cobrar_custo_pendente(g)
 	if Personagem.dano_do_golpe(g) > 0.0:
 		atk.dano_sem_revide = 0.0
 	var escala: float = maxf(0.5, 1.0 - 0.1 * float(atk.combo))
@@ -985,11 +996,50 @@ func _definir_paredes() -> void:
 
 # Canto de cima e à esquerda da área vista, no mundo. A base da tela fica presa à base do cenário.
 func _cam_canto() -> Vector2:
-	return Vector2(_cam_x - VIEW_W / _cam_zoom * 0.5, VIEW_H * (1.0 - 1.0 / _cam_zoom))
+	var z: float = _zoom_visivel()
+	return Vector2(_cam_x - VIEW_W / z * 0.5, VIEW_H * (1.0 - 1.0 / z))
+
+
+# Zoom que aparece na tela: o da câmera (que enquadra os dois) mais o efeito de zoom dos golpes.
+# As paredes da luta usam só o zoom da câmera, para o efeito não empurrar ninguém.
+func _zoom_visivel() -> float:
+	return minf(_cam_zoom * (1.0 + _zoom_fx), maxf(ZOOM_FX_MAX, _cam_zoom))
+
+
+# Pico da curva do zoom (fração): quanto fica aplicado ao fim do efeito quando ele mantém / remove.
+func _zoom_pico(z: Dictionary) -> float:
+	var m: float = 0.0
+	for pt in z["curva"]:
+		m = maxf(m, float(pt[1]))
+	return m * float(z["intens"])
+
+
+# Lê o bloco Zoom do golpe de cada lutador: zoom in segue a curva; zoom out tira o zoom que estava ativo.
+func _atualizar_zoom_fx() -> void:
+	var ps: Array = [p1, p2]
+	for k in range(2):
+		var z: Dictionary = ps[k].zoom_tick()
+		var ant: Dictionary = _zfx_ant[k]
+		if not z.is_empty():
+			var c: float = Formato.curva_valor(z["curva"], float(z["u"]))
+			if int(z["modo"]) == 0:
+				_zoom_fx_alvo = c * float(z["intens"])
+			else:
+				if ant.is_empty() or int(ant["modo"]) != 1:
+					_zoom_fx_out_de = _zoom_fx_alvo
+				_zoom_fx_alvo = _zoom_fx_out_de * (1.0 - clampf(c * float(z["intens"]), 0.0, 1.0))
+		elif not ant.is_empty():
+			if int(ant["modo"]) == 0:
+				_zoom_fx_alvo = _zoom_pico(ant) if bool(ant["mantem"]) else 0.0
+			else:
+				_zoom_fx_alvo = _zoom_fx_out_de * (1.0 - clampf(_zoom_pico(ant), 0.0, 1.0))
+		_zfx_ant[k] = z
+	_zoom_fx += (_zoom_fx_alvo - _zoom_fx) * (1.0 - exp(-12.0 * DT))
 
 
 func _xform_camera() -> Transform2D:
-	return Transform2D(Vector2(_cam_zoom, 0.0), Vector2(0.0, _cam_zoom), -_cam_canto() * _cam_zoom)
+	var zv: float = _zoom_visivel()
+	return Transform2D(Vector2(zv, 0.0), Vector2(0.0, zv), -_cam_canto() * zv)
 
 
 # Distância máxima entre os dois = o que cabe na tela com o zoom mais aberto. Quem se afasta além disso

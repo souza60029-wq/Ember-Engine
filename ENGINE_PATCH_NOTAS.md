@@ -34,3 +34,6 @@ Não foi compilado nem rodado (sem Godot aqui): só revisão manual + conferênc
 
 ## 0.6.0
 Ver ADENDO_QUEDA_PAREDES_UPDATE.md (paredes da câmera, deslocamentos, levantar costas/frente, tempos de queda, atualização OTA, compartilhar iOS, abertura e aviso legal).
+
+## 0.7.0
+Ver ADENDO_GRUPOS_ZOOM_TRAVA.md (categorias, grupos, barra, vida do FINAL, zoom, trava de movimento).

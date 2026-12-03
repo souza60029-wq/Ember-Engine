@@ -95,7 +95,7 @@ static func padrao_golpe() -> Dictionary:
 		"props": [],
 		"hit": {},
 		"dano_pct": -1.0,
-		"categoria": "padrao",
+		"categoria": "normal",
 		"versao": "unica",
 		"versao_fraca": "",
 		"versao_forte": "",
@@ -117,7 +117,45 @@ static func padrao_golpe() -> Dictionary:
 const BOTOES_INPUT := ["", "LP", "LK", "HP", "HK", "BO", "ESQ"]
 const BOTOES_QUICK := ["QP", "QK", "QB"]
 const DIRS_CHARGE := [1, 2, 3, 4, 6, 7, 8, 9]
-const CATEGORIAS := ["padrao", "comando", "super_move", "especial", "super_especial"]
+# Do mais fraco ao mais forte. Arquivos antigos usavam padrao / comando / super_move / especial / super_especial.
+const CATEGORIAS := ["normal", "comando", "especial", "super", "max", "final"]
+const CATEGORIAS_LEGADO := {"padrao": "normal", "comando": "comando", "super_move": "especial", "especial": "super", "super_especial": "max"}
+
+
+# Categoria válida. novo=false: o arquivo é antigo e os nomes seguem a lista antiga.
+static func categoria(c: String, novo: bool) -> String:
+	if novo:
+		return c if CATEGORIAS.has(c) else "normal"
+	return str(CATEGORIAS_LEGADO.get(c, "normal"))
+
+
+# Curva de intensidade [[t, v], ...] (t e v de 0 a 1), ordenada por t. Inválida = montanha padrão.
+static func curva_valida(v: Variant) -> Array:
+	var r: Array = []
+	if typeof(v) == TYPE_ARRAY:
+		for p in v:
+			if typeof(p) == TYPE_ARRAY and (p as Array).size() >= 2:
+				r.append([clampf(float(p[0]), 0.0, 1.0), clampf(float(p[1]), 0.0, 1.0)])
+	if r.size() < 2:
+		return [[0.0, 0.0], [0.5, 1.0], [1.0, 0.0]]
+	r.sort_custom(func(a, b): return a[0] < b[0])
+	return r
+
+
+# Valor da curva em u (0 a 1): interpolação suave entre os pontos.
+static func curva_valor(curva: Array, u: float) -> float:
+	if curva.is_empty():
+		return 0.0
+	if u <= float(curva[0][0]):
+		return float(curva[0][1])
+	for i in range(1, curva.size()):
+		var t1: float = float(curva[i][0])
+		if u <= t1:
+			var t0: float = float(curva[i - 1][0])
+			var k: float = 0.0 if t1 <= t0 else clampf((u - t0) / (t1 - t0), 0.0, 1.0)
+			k = k * k * (3.0 - 2.0 * k)
+			return lerpf(float(curva[i - 1][1]), float(curva[i][1]), k)
+	return float(curva[curva.size() - 1][1])
 const VERSOES := ["unica", "fraca", "forte"]
 const PROPS_VALIDAS := ["wall", "ricochete", "stun", "imposing", "no_recovery", "queda"]
 
@@ -290,7 +328,7 @@ static func normalizar_golpe(g_in: Dictionary) -> Dictionary:
 	r["props"] = _props(r["props"])
 	r["hit"] = _hit(r["hit"])
 	r["dano_pct"] = clampf(float(r["dano_pct"]), -1.0, 100.0)
-	r["categoria"] = str(r["categoria"]) if CATEGORIAS.has(str(r["categoria"])) else "padrao"
+	r["categoria"] = categoria(str(r["categoria"]), true)
 	r["versao"] = str(r["versao"]) if VERSOES.has(str(r["versao"])) else "unica"
 	r["versao_fraca"] = str(r["versao_fraca"]).left(60)
 	r["versao_forte"] = str(r["versao_forte"]).left(60)
