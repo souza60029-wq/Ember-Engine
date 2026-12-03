@@ -1,9 +1,9 @@
 {
- "versao": "0.6.0",
+ "versao": "0.7.0",
  "repositorio": "souza60029-wq/Ember-Engine",
  "branch": "main",
  "notas": [
-  "Paredes da câmera, deslocamentos, levantar, tempos de queda, atualização OTA"
+  "Grupos de golpes, categorias novas, custo de barra, zoom com curva e trava de movimento"
  ],
  "arquivos": {
   "engine/atualizacao/Atualizador.gd": "c4a33a8b355fea039635a86a5d598f1c0d44d68bac3e059e89721fa484f5e616",
@@ -17,14 +17,14 @@
   "engine/editor/EditorBlocos.gd": "ea335f4499b83e528ebaeae6c96c176777222a90d31be65fb3abd9392637f079",
   "engine/editor/EditorPersonagem.gd": "3fa843130325030dcc8e680c8f468bdcf5137f4f24ca6cf89338e2330ff1343c",
   "engine/exportar/TelaExportar.gd": "a61ea9c64f4ba0d7b61999af040e77cb48121110343f6ef84d3434d346d6f4b3",
-  "engine/formato/EmberForge.gd": "a5eb0a3679b7b7225dd48cceeb7f258125da99ff779384be94ee62b9ae9b6479",
-  "engine/formato/Formato.gd": "8cda13d4cc60b1c1b82473b3afd12c7d4d58697161a0c348a03814ecb07c12dc",
+  "engine/formato/EmberForge.gd": "f123561d5346436919c0ee834666d131125df887dbb87443da3418603bef8b47",
+  "engine/formato/Formato.gd": "42780ce5ac976470f9e61de3f9b711ea6b60d826bda9276189b84741fbf388fe",
   "engine/formato/Medidas.gd": "08ea2d6f9fe212b94d8fc4e91f7d64548a036a9db20d42dc90e1fe13105fd922",
   "engine/formato/Pacote.gd": "591c466ec13ae1234f7f86207b4c1d9e297359a874901100e578673bf096cc84",
   "engine/formato/Recebidos.gd": "09c361fd15b4425ff1b5717b0f5d994e7435d64a34f913cf1b54552aee01c9ea",
   "engine/inicio/Abertura.gd": "0d16b80dec0967ec865bf8aa026a1b3e5a69a07784fcf5a7d63f458acab3efc1",
   "engine/inicio/Titulo.gd": "61db3ed13f7b82047bd4b1ce0f51773a906581f95410c53f42be05b68fbe858e",
-  "engine/luta/Luta.gd": "94466a6959336a5d68ccb49093e14d9d504e1b9d58b001cf22f312e732a59722",
+  "engine/luta/Luta.gd": "d1b4fbd5843b0e9ff07a722abce507b06a4ce1b89ef31d7dba8c7ea1d81c2366",
   "engine/menu/Menu.gd": "82083e841c283ecd424168aacecda092a67bbcbfb0568a71d0a744076ce0015a",
   "engine/navegacao/Navegacao.gd": "cd17a26ca3796987c0ed97dfc73b1775b915610f4316092202049fc7b28d0fc3",
   "engine/nucleo/Barra.gd": "8a2cc626d5261ef253629d1657a00d08065d332357f2bcd9c1139a28ea7007b7",
@@ -32,7 +32,7 @@
   "engine/nucleo/Combate.gd": "d685207633d49f47319c8995e0e672a2aa32c17cd9033c8c04c60f7e8e1cd9e1",
   "engine/nucleo/Fonte.gd": "b0f40cb5bb1419df66e27a52b856ea4949df8f6329a619d9340b4b1f739917d9",
   "engine/nucleo/Glifos.gd": "a11be6fbdc4d75b9cd25be2e02441f7345778d0db845cbb32f23578b11cfa39c",
-  "engine/nucleo/Personagem.gd": "008c52be3d0127a5d796fbd450943d6164a7251b45d26d0b2067759523a2dd21",
+  "engine/nucleo/Personagem.gd": "47fab05a52fda5c1601d61f949847772d4fee63a16ada39dd36fda4fbcadf582",
   "engine/nucleo/Seletor.gd": "1f9810497e82aa1c644414c632d434bae1ad5394d2313203818ccbf1ae2958e9",
   "engine/nucleo/Sprites.gd": "eb957945341e7e828518e40347678fb490b6f5f2b77df77f636053448764be87",
   "engine/selecao/Selecao.gd": "f421d613c069fcd7ccce19c6af71bdae5eec5a36facbe36eae4b264d2e829833",
