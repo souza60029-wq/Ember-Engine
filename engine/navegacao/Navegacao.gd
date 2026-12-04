@@ -8,6 +8,7 @@ const CENA_SELECAO := "res://engine/selecao/Selecao.tscn"
 const CENA_EXPORTAR := "res://engine/exportar/TelaExportar.tscn"
 const Fonte = preload("res://engine/nucleo/Fonte.gd")
 const Recebidos = preload("res://engine/formato/Recebidos.gd")
+const ConfirmarImportar = preload("res://engine/importar/ConfirmarImportar.gd")
 const FADE_INICIAL := 1.2
 const FADE_SAIDA := 0.35
 const FADE_ENTRADA := 0.35
@@ -84,25 +85,44 @@ func _notification(what: int) -> void:
 		_checar_recebidos.call_deferred()
 
 
+# Fila de .ember esperando confirmação: [{caminho, apagar}]. Um por vez, na tela ConfirmarImportar.
+var _fila_importar: Array = []
+var _confirmando: bool = false
+
+
 func _checar_recebidos() -> void:
-	var rs: Array = Recebidos.processar()
-	if rs.is_empty():
+	for c in Recebidos.pendentes():
+		var ja: bool = false
+		for it in _fila_importar:
+			if str(it["caminho"]) == str(c):
+				ja = true
+		if not ja:
+			_fila_importar.append({"caminho": str(c), "apagar": true})
+	_proxima_confirmacao()
+
+
+# Chamado pelo botão Importar do menu (arquivo escolhido): mostra a mesma tela de confirmação.
+func receber_ember(caminho: String, apagar_depois: bool = false) -> void:
+	_fila_importar.append({"caminho": caminho, "apagar": apagar_depois})
+	_proxima_confirmacao()
+
+
+func _proxima_confirmacao() -> void:
+	if _confirmando or _fila_importar.is_empty():
 		return
-	var ok: int = 0
-	var msg: String = ""
-	for r in rs:
-		if bool(r["ok"]):
-			ok += 1
-			msg = "Personagem recebido: %s" % str(r["nome"])
-		else:
-			msg = "Não deu para importar %s: %s" % [str(r["nome"]), str(r["erro"])]
-	if ok > 0:
-		var cat: Node = get_node_or_null("/root/Catalogo")
-		if cat != null:
-			cat.recarregar()
-	if rs.size() > 1:
-		msg = "%d personagens recebidos (%d com erro)" % [ok, rs.size() - ok] if ok < rs.size() else "%d personagens recebidos" % ok
+	var it: Dictionary = _fila_importar.pop_front()
+	_confirmando = true
+	var tela: Control = ConfirmarImportar.new()
+	add_child(tela)
+	tela.terminou.connect(_ao_confirmar_terminar)
+	tela.abrir(str(it["caminho"]), bool(it["apagar"]))
+	Fonte.aplicar(get_tree().root)
+
+
+func _ao_confirmar_terminar(msg: String) -> void:
+	_confirmando = false
 	aviso_rapido(msg)
+	_proxima_confirmacao.call_deferred()
 
 
 # Mensagem curta no topo da tela (some sozinha).

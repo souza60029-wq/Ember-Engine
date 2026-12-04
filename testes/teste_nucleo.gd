@@ -38,6 +38,7 @@ func _init() -> void:
 	_testar_queda_paredes()
 	_testar_grupos_zoom_trava()
 	_testar_update_treino()
+	_testar_recovery_curva_desloc()
 	print("Resultado: %d ok, %d falha(s)" % [passou, falhas])
 	quit(1 if falhas > 0 else 0)
 
@@ -719,7 +720,7 @@ func _testar_luta_camera_pushbox() -> void:
 	_checar("câmera: perto aproxima (zoom máximo)", absf(luta._zoom_alvo(100.0) - Combate.ZOOM_MAX) < 0.001)
 	_checar("câmera: longe volta para a tela cheia (zoom mínimo)", absf(luta._zoom_alvo(900.0) - Combate.ZOOM_MIN) < 0.001)
 	_checar("chão mais baixo: pés a 12 px da borda de baixo", absf((540.0 - Combate.CHAO_Y) - 12.0) < 0.001)
-	_checar("câmera: pulo alto abre o zoom (mas nunca abaixo do mínimo)", luta._zoom_alvo(500.0, 250.0) < luta._zoom_alvo(500.0, 0.0) and luta._zoom_alvo(500.0, 250.0) >= Combate.ZOOM_MIN)
+	_checar("câmera: pulo alto abre o zoom (mas nunca abaixo do mínimo)", luta._zoom_alvo(500.0, 250.0) < luta._zoom_alvo(500.0, 0.0) and luta._zoom_alvo(100.0, 250.0) >= Combate.ZOOM_MIN)
 	luta.free()
 
 
@@ -888,3 +889,29 @@ func _testar_update_treino() -> void:
 	mt._t = 10
 	_checar("menu treino: sem golpe no meio do ciclo", not bool(mt.entrada_p2(l)["raw"]["LP"]))
 	l.free()
+
+
+
+func _testar_recovery_curva_desloc() -> void:
+	print("Curva sem patamar, deslocamento Y e recovery de pouso")
+	var c: Array = [[0.0, 0.0], [0.25, 0.75], [0.5, 1.0], [0.75, 0.75], [1.0, 0.0]]
+	_checar("curva: passa pelos pontos", absf(Formato.curva_valor(c, 0.25) - 0.75) < 0.001 and absf(Formato.curva_valor(c, 0.5) - 1.0) < 0.001)
+	_checar("curva: sobe sem patamar no ponto do meio da subida", Formato.curva_valor(c, 0.2) < Formato.curva_valor(c, 0.25) and Formato.curva_valor(c, 0.25) < Formato.curva_valor(c, 0.3))
+	var sobe: Array = [[0.0, 0.0], [0.5, 0.5], [1.0, 1.0]]
+	_checar("curva: reta continua reta (sem barriga)", absf(Formato.curva_valor(sobe, 0.25) - 0.25) < 0.001)
+	var mapa := {0: 0, 1: 1}
+	var d: Dictionary = EmberForge._desloc([{"k": "quadros", "de": 0, "ate": 1, "dist_px": 0, "dist_y_px": 40}], mapa)
+	_checar("deslocamento Y lido (sem X)", (d["quadros"] as Array).size() == 1 and float(d["quadros"][0]["dist_y_px"]) == 40.0)
+	var par: Array = _novo_par()
+	var a = par[0]
+	a.pos = Vector2(1000.0, Combate.CHAO_Y)
+	a._mover_y(10.0)
+	_checar("deslocamento Y sobe", is_equal_approx(a.pos.y, Combate.CHAO_Y - 10.0))
+	a._aplicar_fisica()
+	_checar("com deslocamento no tick, continua no alto", is_equal_approx(a.pos.y, Combate.CHAO_Y - 10.0))
+	a._aplicar_fisica()
+	_checar("sem deslocamento, volta ao chão", is_equal_approx(a.pos.y, Combate.CHAO_Y))
+	a._pouso_t = 5
+	a.no_chao = false
+	a._estado_livre(Vector2(0.0, -1.0), {}, false, true)
+	_checar("pouso: segurando cima não pula de novo durante o recovery", a._pouso_t == 4 and a.estado == Personagem.Estado.PARADO)

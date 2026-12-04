@@ -125,13 +125,58 @@ static func _parece_json(caminho: String) -> bool:
 	return false
 
 
-static func _importar_forge(caminho: String) -> Dictionary:
+# Prévia de um .ember sem importar: {ok, nome, textura (Texture2D do sprite parado ou null), erro}.
+static func previa(caminho: String) -> Dictionary:
+	if not _parece_json(caminho):
+		var zip := ZIPReader.new()
+		if zip.open(caminho) != OK or not zip.get_files().has("personagem.json"):
+			return {"ok": false, "nome": "", "textura": null, "erro": "Arquivo inválido."}
+		var d: Variant = JSON.parse_string(zip.read_file("personagem.json").get_string_from_utf8())
+		zip.close()
+		var n: String = str((d as Dictionary).get("nome", "Personagem")) if typeof(d) == TYPE_DICTIONARY else "Personagem"
+		return {"ok": true, "nome": n, "textura": null, "erro": ""}
+	var texto: String = FileAccess.get_file_as_string(caminho)
+	if not EmberForge.eh_forge(texto):
+		return {"ok": false, "nome": "", "textura": null, "erro": "Esse arquivo .ember não é do Ember Forge."}
+	var bruto: Variant = JSON.parse_string(texto)
+	if typeof(bruto) != TYPE_DICTIONARY:
+		return {"ok": false, "nome": "", "textura": null, "erro": "O arquivo .ember não é um JSON válido."}
+	var raiz: Dictionary = bruto
+	var nome: String = str(raiz.get("nome", "Sem nome")).strip_edges().left(40)
+	var tex: Texture2D = null
+	var moves: Variant = raiz.get("moves", {})
+	var sprites: Variant = raiz.get("sprites", {})
+	if typeof(moves) == TYPE_DICTIONARY and typeof(sprites) == TYPE_DICTIONARY:
+		var mv: Variant = (moves as Dictionary).get("parado", null)
+		var frs: Variant = (mv as Dictionary).get("frames", []) if typeof(mv) == TYPE_DICTIONARY else []
+		if typeof(frs) == TYPE_ARRAY and not (frs as Array).is_empty() and typeof(frs[0]) == TYPE_DICTIONARY:
+			var cam: Variant = (frs[0] as Dictionary).get("camadas", {})
+			var pers: Variant = (cam as Dictionary).get("personagem", {}) if typeof(cam) == TYPE_DICTIONARY else {}
+			var sid: String = str((pers as Dictionary).get("sprite", "")) if typeof(pers) == TYPE_DICTIONARY else ""
+			var info: Variant = (sprites as Dictionary).get(sid, null)
+			if typeof(info) == TYPE_DICTIONARY:
+				var png: String = str((info as Dictionary).get("png", ""))
+				var v: int = png.find(",")
+				if v >= 0:
+					png = png.substr(v + 1)
+				var img := Image.new()
+				var bytes: PackedByteArray = Marshalls.base64_to_raw(png)
+				if not bytes.is_empty() and img.load_png_from_buffer(bytes) == OK:
+					tex = ImageTexture.create_from_image(img)
+	return {"ok": true, "nome": nome, "textura": tex, "erro": ""}
+
+
+# opcoes: {id: força este id (substituir um personagem), nome: troca o nome (adicionar como novo)}.
+static func _importar_forge(caminho: String, opcoes: Dictionary = {}) -> Dictionary:
 	var texto: String = FileAccess.get_file_as_string(caminho)
 	if not EmberForge.eh_forge(texto):
 		return _falha("Esse arquivo .ember não é do Ember Forge.")
 	var bruto: Variant = JSON.parse_string(texto)
+	if typeof(bruto) == TYPE_DICTIONARY and str(opcoes.get("nome", "")) != "":
+		(bruto as Dictionary)["nome"] = str(opcoes["nome"])
+		texto = JSON.stringify(bruto)
 	var nome: String = str((bruto as Dictionary).get("nome", "personagem")) if typeof(bruto) == TYPE_DICTIONARY else "personagem"
-	var id: String = id_livre(Formato.sanitizar_id(nome))
+	var id: String = str(opcoes["id"]) if str(opcoes.get("id", "")) != "" else id_livre(Formato.sanitizar_id(nome))
 	var pasta: String = "user://personagens/" + id + "/"
 	DirAccess.make_dir_recursive_absolute(pasta)
 	var r: Dictionary = EmberForge.importar_texto(texto, pasta)
@@ -151,9 +196,9 @@ static func _importar_forge(caminho: String) -> Dictionary:
 	return {"ok": true, "id": id, "personagem": p, "pasta": pasta, "erro": ""}
 
 
-static func importar_arquivo(caminho: String) -> Dictionary:
+static func importar_arquivo(caminho: String, opcoes: Dictionary = {}) -> Dictionary:
 	if _parece_json(caminho):
-		return _importar_forge(caminho)
+		return _importar_forge(caminho, opcoes)
 	var zip := ZIPReader.new()
 	if zip.open(caminho) != OK:
 		return _falha("Arquivo invalido.")
@@ -170,7 +215,9 @@ static func importar_arquivo(caminho: String) -> Dictionary:
 		zip.close()
 		return _falha(str(norm["erro"]))
 	var p: Dictionary = norm["personagem"]
-	var id: String = id_livre(str(p["id"]))
+	if str(opcoes.get("nome", "")) != "":
+		p["nome"] = str(opcoes["nome"])
+	var id: String = str(opcoes["id"]) if str(opcoes.get("id", "")) != "" else id_livre(str(p["id"]))
 	p["id"] = id
 	var pasta: String = "user://personagens/" + id + "/"
 	DirAccess.make_dir_recursive_absolute(pasta)

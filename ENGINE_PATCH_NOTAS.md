@@ -40,3 +40,6 @@ Ver ADENDO_GRUPOS_ZOOM_TRAVA.md (categorias, grupos, barra, vida do FINAL, zoom,
 
 ## 0.8.0
 Ver ADENDO_TREINO_AUDIO_CAMERA.md (menu de treino, corte de áudio, chão/zoom, curva de pulo, Barra de Força, tempo na parede).
+
+## 0.8.1
+Ver ADENDO_RECOVERY_TRAVA_IMPORTAR.md. Corrige também um erro de indentação em Personagem.gd da 0.8.0 (curva do pulo) que impedia o script de carregar.

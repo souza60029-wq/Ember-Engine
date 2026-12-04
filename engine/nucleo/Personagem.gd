@@ -132,6 +132,10 @@ var _pulo_atual: String = ""        # normal, alto, sombra_alto ou sombra_baixo 
 var _pulo_ticks: int = 0
 var _pulo_curva: Array = []   # curva da Forge para a altura do pulo (vazio = parábola da física)
 var _pulo_alt: float = 0.0
+var _pouso_t: int = 0                # ticks de recovery de aterrissagem que faltam (quadros "recovery" no fim do pulo)
+var _pouso_move: String = ""         # move do pulo que está tocando o recovery
+var _dy_acum: float = 0.0            # deslocamento Y (px, + = para cima) aplicado pelo bloco Deslocamento
+var _dy_tick: bool = false           # houve deslocamento Y neste tick
 var _anim_nome: String = ""         # animação do Forge em curso e há quantos ticks ela toca
 var _anim_t: int = 0
 var _som_nome: String = ""
@@ -252,6 +256,10 @@ func tem_forge() -> bool:
 
 # Move do Forge que a engine toca agora, com as reservas obrigatórias do formato.
 func nome_move() -> String:
+	if _pouso_t > 0 and estado == Estado.PARADO and _pouso_move != "":
+		return _pouso_move
+	if _trv_nome != "" and (estado == Estado.PARADO or estado == Estado.ANDANDO or estado == Estado.DEFENDENDO) and _trava_vale():
+		return _trv_nome   # trava de movimento: a animação do move fica até a regra acabar
 	if _manter != "" and (estado == Estado.PARADO or estado == Estado.ANDANDO or estado == Estado.DEFENDENDO):
 		return _manter
 	var frente: float = 1.0 if direita else -1.0
@@ -370,6 +378,33 @@ static func _idx_cron(m: Dictionary, t: int) -> int:
 	return int(cron[cron.size() - 1])
 
 
+# Ticks do pulo que tocam no ar: tudo antes dos quadros "recovery" do fim (que tocam na aterrissagem).
+func _n_ar(m: Dictionary) -> int:
+	var cron: Array = m["cron"]
+	var frames: Array = m["frames"]
+	for t in range(1, cron.size()):
+		var fr: Dictionary = frames[int(cron[t])]
+		if str(fr.get("fase", "")) == "recovery":
+			return t
+	return cron.size()
+
+
+# Começa o recovery de aterrissagem (quadros "recovery" do move do pulo), se houver.
+func _iniciar_pouso() -> void:
+	_pouso_t = 0
+	if forge.is_empty():
+		return
+	var nm: String = nome_move()
+	var m: Dictionary = move_resolvido(nm)
+	if m.is_empty() or not (m.get("cron_loop", []) as Array).is_empty():
+		return
+	var n: int = (m["cron"] as Array).size()
+	var k: int = _n_ar(m)
+	if k > 0 and k < n:
+		_pouso_t = n - k
+		_pouso_move = nm
+
+
 # Frame do Forge que está na tela agora (vazio se o personagem não usa o formato novo).
 func quadro_forge() -> Dictionary:
 	if forge.is_empty():
@@ -380,10 +415,10 @@ func quadro_forge() -> Dictionary:
 
 
 # Índice do frame do move m que está na tela agora (-1 = nenhum).
-func _indice_forge(m: Dictionary) -> int:
+func _indice_forge(m: Dictionary, nome_f: String = "") -> int:
 	if m.is_empty():
 		return -1
-	var nome: String = nome_move()
+	var nome: String = nome_f if nome_f != "" else nome_move()
 	var cron: Array = m["cron"]
 	var n: int = cron.size()
 	if n == 0 and (m.get("cron_loop", []) as Array).is_empty():
@@ -396,10 +431,13 @@ func _indice_forge(m: Dictionary) -> int:
 		t = tempo - 1
 	elif bool(m["loop"]) and n > 0:
 		t = relogio % n
+	elif _pouso_t > 0 and estado == Estado.PARADO and nome == _pouso_move:
+		t = n - _pouso_t   # recovery da aterrissagem: os quadros finais tocam no chão
 	elif estado == Estado.PULANDO or estado == Estado.DECOLANDO:
 		t = ar_tempo
 		if _pulo_ticks > 0 and n > 0:
-			t = int(float(ar_tempo) / float(_pulo_ticks) * float(n))
+			var n_ar: int = _n_ar(m)
+			t = mini(int(float(ar_tempo) / float(_pulo_ticks) * float(n_ar)), n_ar - 1)
 	elif bool(m.get("usa_trechos", false)):
 		t = _anim_t
 	else:
@@ -543,11 +581,13 @@ func _trava_vale() -> bool:
 	var modo: String = str(tv["modo"])
 	if modo == "ticks":
 		return _trv_t < int(tv["ticks"])
-	if nome_move() != _trv_nome:
+	if _anim_nome != _trv_nome:
 		return false   # saiu da animação: as travas por quadro/recovery terminam
-	var f: Dictionary = quadro_forge()
-	if f.is_empty():
+	var mt: Dictionary = move_resolvido(_trv_nome)
+	var fi: int = _indice_forge(mt, _trv_nome)
+	if fi < 0:
 		return false
+	var f: Dictionary = (mt["frames"] as Array)[fi]
 	if modo == "recovery":
 		return str(f.get("fase", "")) == "recovery"
 	var i: int = int(f.get("i", 0))
@@ -1038,8 +1078,15 @@ func _atualizar_anim() -> void:
 	if forge.is_empty():
 		return
 	_trv_t += 1
-	if _manter != "" and _cur_fim:
+	if _manter != "":
+		# Acabou o recovery, ou voltou a fazer o mesmo movimento (ex.: correr de novo): recomeça a animação do zero.
+		var salvo: String = _manter
 		_manter = ""
+		var natural: String = nome_move()
+		if _cur_fim or natural == salvo:
+			_anim_nome = ""
+		else:
+			_manter = salvo
 	var nm: String = nome_move()
 	if nm != _anim_nome:
 		var ant: Dictionary = {} if _anim_nome == "" else move_resolvido(_anim_nome)
@@ -1125,6 +1172,8 @@ func _parar_ok(lista: Array) -> bool:
 func _espera_recovery(g: Dictionary) -> bool:
 	if _anim_nome == "" or _cur_fim:
 		return false
+	if _manter != "":
+		return true   # recovery em andamento: nenhum golpe entra antes de acabar (ele fica na fila)
 	var m: Dictionary = move_resolvido(_anim_nome)
 	if not bool(m.get("fases", false)) or not bool(m.get("dinamico", false)):
 		return false
@@ -1241,6 +1290,8 @@ func resetar(x: float, olhando_direita: bool) -> void:
 	_pulo_atual = ""
 	_pulo_ticks = 0
 	_pulo_curva = []
+	_pouso_t = 0
+	_dy_acum = 0.0
 	_hist_bt.clear()
 	_bt_antes = {}
 	_anim_nome = ""
@@ -1338,6 +1389,16 @@ func atualizar(dir: Vector2, apertados: Dictionary) -> void:
 
 func _estado_livre(dir: Vector2, apertados: Dictionary, atras: bool, cima: bool) -> void:
 	var pulos_arquivo: bool = not (forge.get("pulos", {}) as Dictionary).is_empty()
+	if _pouso_t > 0 and not no_chao:
+		# Recovery da aterrissagem: nenhuma ação (golpe, pulo, esquiva, andar) até os quadros acabarem.
+		_pouso_t -= 1
+		vel.x = 0.0
+		agachado = false
+		estado = Estado.PARADO
+		return
+	# Recovery de um movimento com fases (soltou o analógico no meio dele): só a fila de golpe vale.
+	var rec: bool = _manter != "" and not _cur_fim
+	var trv: bool = _trava_vale()   # trava de movimento: sem andar, correr, pular nem esquivar (golpes de quebra passam)
 	if _modo_arquivo:
 		# Formato 2: o comando de cada golpe e de cada pulo vem do arquivo.
 		if not _pendente.is_empty():
@@ -1358,36 +1419,42 @@ func _estado_livre(dir: Vector2, apertados: Dictionary, atras: bool, cima: bool)
 			else:
 				_executar_arquivo(sel)
 				return
-		if pulos_arquivo and not no_chao:
+		if pulos_arquivo and not no_chao and not rec:
 			var pulo: String = _escolher_pulo(cima)
 			if pulo != "" and not _travado_nome(["pulando", "pulando_frente", "pulando_tras"]):
 				_iniciar_decolagem(dir, pulo)
 				return
-		if not no_chao and esquiva_trava == 0 and not _travado_nome(["backdash"]):
+		if not no_chao and not rec and esquiva_trava == 0 and not _travado_nome(["backdash"]):
 			var bd: Dictionary = _cfg("backdash")
 			# Backdash: 4, solta, 4 dentro da janela (config). Sem config, usa o input [4,4] do move.
 			if (_toque_duplo(4, int(bd["janela"])) if not bd.is_empty() else _entrada_mov("backdash", [4, 4])):
 				_iniciar_esquiva(Vector2(-1.0 if direita else 1.0, 0.0), true)
 				return
-		if not no_chao and not _correndo:
+		if not no_chao and not _correndo and not rec and not trv:
 			var cr: Dictionary = _cfg("corrida")
 			# Correr: 6, solta, 6 dentro da janela e mantido. Sem config, usa o input [6,6] do move.
 			if (_toque_duplo(6, int(cr["janela"])) if not cr.is_empty() else (not _move_ok("correndo").is_empty() and _entrada_mov("correndo", [6, 6]))):
 				_correndo = true
-	if apertados.get("ESQ", false) and not no_chao and esquiva_trava == 0 and not _travado_nome(["roll", "roll_back"]):
+	if apertados.get("ESQ", false) and not no_chao and not rec and esquiva_trava == 0 and not _travado_nome(["roll", "roll_back"]):
 		_iniciar_esquiva(dir)
 		return
 	if not _modo_arquivo:
 		var rev: String = _quick_pedido(apertados)
 		if rev != "" and _tentar_quick(rev):
 			return
-	var g: Dictionary = _escolher_golpe(apertados)
+	var g: Dictionary = {} if rec else _escolher_golpe(apertados)
 	if not g.is_empty():
 		_executar(g)
 		return
 	if no_chao:
 		# No ar: a direção foi escolhida na decolagem. Sem controle aéreo.
 		estado = Estado.PULANDO
+		return
+	if rec or trv:
+		# Preso: só o deslocamento X/Y do bloco Deslocamento mexe no personagem.
+		vel.x = 0.0
+		if estado == Estado.ANDANDO or estado == Estado.DEFENDENDO:
+			estado = Estado.PARADO
 		return
 	if agachado and not cima:
 		estado = Estado.DEFENDENDO if atras else Estado.PARADO
@@ -1532,6 +1599,13 @@ func esquivando_invulneravel() -> bool:
 	return estado == Estado.ESQUIVANDO and not _esq_backdash
 
 
+# Deslocamento Y do bloco Deslocamento (px, + = para cima). Fora dele o personagem volta ao chão (ver _aplicar_fisica).
+func _mover_y(dy_px: float) -> void:
+	pos.y -= dy_px
+	_dy_acum += dy_px
+	_dy_tick = true
+
+
 func _limpar_deslocamento() -> void:
 	vel.x -= _desl_vx
 	_desl_vx = 0.0
@@ -1562,6 +1636,8 @@ func _aplicar_deslocamento() -> void:
 				soma += maxi(int(frames[i]["ticks"]), 1)
 			if soma > 0:
 				extra += float(q["dist_px"]) / float(soma) / DT * escala_fisica * frente
+				if float(q.get("dist_y_px", 0.0)) != 0.0:
+					_mover_y(float(q["dist_y_px"]) / float(soma) * escala_fisica)
 	if _recuo_t > 0:
 		extra += _recuo_vx
 		_recuo_t -= 1
@@ -1594,6 +1670,8 @@ func _deslocar_animacao() -> void:
 			soma += maxi(int(frames[i]["ticks"]), 1)
 		if soma > 0:
 			pos.x += float(q["dist_px"]) / float(soma) * escala_fisica * frente
+			if float(q.get("dist_y_px", 0.0)) != 0.0:
+				_mover_y(float(q["dist_y_px"]) / float(soma) * escala_fisica)
 
 
 # Chamado pela Luta quando este personagem acerta ("acerto") ou é bloqueado ("bloqueio") em
@@ -2100,6 +2178,7 @@ func _aplicar_hit(hit: Dictionary) -> void:
 	if dy > 0.0:
 		no_chao = true
 		_pulo_curva = []
+		_pouso_t = 0
 		_grav = GRAVIDADE
 		vel.y = -sqrt(2.0 * GRAVIDADE * dy)
 
@@ -2134,6 +2213,7 @@ func _lancar_arco(alvo_x: float, frames: int, altura: float = -1.0) -> void:
 	_grav = GRAVIDADE if altura < 0.0 else 8.0 * altura / (t_ar * t_ar)
 	arremessado = true
 	_pulo_curva = []
+	_pouso_t = 0
 	no_chao = true
 	vel.x = (alvo_x - pos.x) / t_ar
 	vel.y = -_grav * DT * float(frames + 1) * 0.5
@@ -2223,6 +2303,10 @@ func _aplicar_fisica() -> void:
 	else:
 		ar_tempo = 0
 		pos += vel * DT
+		if _dy_acum != 0.0 and not _dy_tick:
+			pos.y = CHAO_Y   # acabou o deslocamento Y: volta ao chão
+			_dy_acum = 0.0
+	_dy_tick = false
 	if pos.y >= CHAO_Y:
 		pos.y = CHAO_Y
 		if no_chao:
@@ -2241,6 +2325,7 @@ func _aplicar_fisica() -> void:
 			if estado == Estado.PULANDO or estado == Estado.ATACANDO:
 				vel.x = 0.0
 			if estado == Estado.PULANDO:
+				_iniciar_pouso()
 				estado = Estado.PARADO
 	pos.x = clampf(pos.x, maxf(parede_esq, LIMITE_ESQ), minf(parede_dir, LIMITE_DIR))
 

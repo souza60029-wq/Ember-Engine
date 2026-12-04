@@ -142,7 +142,28 @@ static func curva_valida(v: Variant) -> Array:
 	return r
 
 
-# Valor da curva em u (0 a 1): interpolação suave entre os pontos.
+# Valor da curva em u (0 a 1): passa por todos os pontos e só fica "chata" (inclinação zero) no topo ou no
+# fundo de uma montanha. Entre dois pontos que sobem (ou descem) a curva continua subindo (ou descendo):
+# nenhum ponto vira patamar. Interpolação cúbica de Hermite com inclinações monótonas (estilo PCHIP).
+static func _inclinacao(curva: Array, i: int) -> float:
+	var n: int = curva.size()
+	var d_ant: float = INF
+	var d_prox: float = INF
+	if i > 0:
+		var h: float = float(curva[i][0]) - float(curva[i - 1][0])
+		d_ant = (float(curva[i][1]) - float(curva[i - 1][1])) / h if h > 0.00001 else 0.0
+	if i < n - 1:
+		var h2: float = float(curva[i + 1][0]) - float(curva[i][0])
+		d_prox = (float(curva[i + 1][1]) - float(curva[i][1])) / h2 if h2 > 0.00001 else 0.0
+	if d_ant == INF:
+		return d_prox
+	if d_prox == INF:
+		return d_ant
+	if d_ant * d_prox <= 0.0:
+		return 0.0
+	return 2.0 * d_ant * d_prox / (d_ant + d_prox)
+
+
 static func curva_valor(curva: Array, u: float) -> float:
 	if curva.is_empty():
 		return 0.0
@@ -152,10 +173,19 @@ static func curva_valor(curva: Array, u: float) -> float:
 		var t1: float = float(curva[i][0])
 		if u <= t1:
 			var t0: float = float(curva[i - 1][0])
-			var k: float = 0.0 if t1 <= t0 else clampf((u - t0) / (t1 - t0), 0.0, 1.0)
-			k = k * k * (3.0 - 2.0 * k)
-			return lerpf(float(curva[i - 1][1]), float(curva[i][1]), k)
+			var h: float = t1 - t0
+			if h <= 0.00001:
+				return float(curva[i][1])
+			var k: float = clampf((u - t0) / h, 0.0, 1.0)
+			var y0: float = float(curva[i - 1][1])
+			var y1: float = float(curva[i][1])
+			var m0: float = _inclinacao(curva, i - 1) * h
+			var m1: float = _inclinacao(curva, i) * h
+			var k2: float = k * k
+			var k3: float = k2 * k
+			return (2.0 * k3 - 3.0 * k2 + 1.0) * y0 + (k3 - 2.0 * k2 + k) * m0 + (-2.0 * k3 + 3.0 * k2) * y1 + (k3 - k2) * m1
 	return float(curva[curva.size() - 1][1])
+
 const VERSOES := ["unica", "fraca", "forte"]
 const PROPS_VALIDAS := ["wall", "ricochete", "stun", "imposing", "no_recovery", "queda"]
 

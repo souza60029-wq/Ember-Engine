@@ -8,6 +8,19 @@ const Pacote = preload("res://engine/formato/Pacote.gd")
 const PASTA := "user://recebidos_ember/"
 
 
+# Arquivos .ember que chegaram e ainda não foram confirmados (a Navegacao mostra a tela de confirmação).
+static func pendentes() -> Array:
+	var lista: Array = []
+	var dir := DirAccess.open(PASTA)
+	if dir == null:
+		return lista
+	for f in dir.get_files():
+		if f.get_extension().to_lower() == "ember":
+			lista.append(PASTA + str(f))
+	lista.sort()
+	return lista
+
+
 static func processar() -> Array:
 	var resultados: Array = []
 	var dir := DirAccess.open(PASTA)

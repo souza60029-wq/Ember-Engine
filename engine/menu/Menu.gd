@@ -10,6 +10,7 @@ extends Control
 const Glifos = preload("res://engine/nucleo/Glifos.gd")
 const Configuracoes = preload("res://engine/config/Configuracoes.gd")
 const TelaExportar = preload("res://engine/exportar/TelaExportar.gd")
+const Seletor = preload("res://engine/nucleo/Seletor.gd")
 const CENA_EDITOR := "res://engine/editor/EditorPersonagem.tscn"
 const PASTA_MENU := "res://ui/menu/"
 const VIEW_W := 960.0
@@ -118,6 +119,7 @@ var config_nivel: int = 0
 var config_cat: int = 0
 var cfg_foco: int = 0
 var aviso: String = ""
+var _seletor_imp: Node = null   # seletor de arquivos do botão Importar
 var aviso_t: int = 0
 var _cache: Dictionary = {}
 var _eixo_estado: Dictionary = {}
@@ -1191,7 +1193,16 @@ func _executar(item: Dictionary) -> void:
 			# Todo modo que leva a uma luta passa antes pela seleção de personagens.
 			_som("menu_confirma")
 			_navegacao().ir_para_selecao(acao)
-		"importar", "apagar":
+		"importar":
+			# Direto no seletor de arquivos; o escolhido abre a tela de confirmação (Navegacao.receber_ember).
+			_som("menu_confirma")
+			if _seletor_imp == null:
+				_seletor_imp = Seletor.new()
+				add_child(_seletor_imp)
+				_seletor_imp.escolhidos.connect(_ao_escolher_ember)
+				_seletor_imp.falhou.connect(_ao_falhar_seletor)
+			_seletor_imp.pedir("arquivos", false, "qualquer")
+		"apagar":
 			_som("menu_confirma")
 			TelaExportar.modo = acao
 			TelaExportar.voltar_aba = aba
@@ -1206,6 +1217,20 @@ func _executar(item: Dictionary) -> void:
 		_:
 			_som("menu_confirma")
 			_avisar()
+
+func _ao_escolher_ember(caminhos: PackedStringArray) -> void:
+	for c in caminhos:
+		if str(c).to_lower().ends_with(".ember"):
+			_navegacao().receber_ember(str(c), false)
+		else:
+			aviso = "Escolha um arquivo .ember (exportado pelo Ember Forge)."
+			aviso_t = TEMPO_AVISO
+
+
+func _ao_falhar_seletor(msg: String) -> void:
+	aviso = msg
+	aviso_t = TEMPO_AVISO
+
 
 func _avisar() -> void:
 	aviso = _t("em_breve")

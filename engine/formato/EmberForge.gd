@@ -262,7 +262,7 @@ static func _lista_texto(v: Variant) -> Array:
 	var r: Array = []
 	if typeof(v) == TYPE_ARRAY:
 		for x in v:
-			r.append(str(x).left(20))
+			r.append(str(x))
 	return r
 
 
@@ -305,6 +305,7 @@ static func _movelist(v: Variant) -> Array:
 			"comando": Formato.normalizar_input(e.get("comando", {})), "comando_texto": str(e.get("comando_texto", "")),
 			"versao": str(e.get("versao", "unica")), "versao_fraca": str(e.get("versao_fraca", "")), "versao_forte": str(e.get("versao_forte", ""))})
 	return r
+
 
 # Variações / passos de cadeia de um grupo da movelist: {id, nome, comando, comando_texto}.
 static func _lista_cmd(v: Variant) -> Array:
@@ -453,9 +454,10 @@ static func _desloc(v: Variant, mapa: Dictionary) -> Dictionary:
 				de = ate
 				ate = t
 			var dist: float = float(it.get("dist_px", 0.0))
-			if dist == 0.0 or not mapa.has(de) or not mapa.has(ate):
+			var dist_y: float = float(it.get("dist_y_px", 0.0))   # + = para cima
+			if (dist == 0.0 and dist_y == 0.0) or not mapa.has(de) or not mapa.has(ate):
 				continue
-			r["quadros"].append({"de": int(mapa[de]), "ate": int(mapa[ate]), "dist_px": dist})
+			r["quadros"].append({"de": int(mapa[de]), "ate": int(mapa[ate]), "dist_px": dist, "dist_y_px": dist_y})
 		elif k == "ao_acertar" or k == "ao_bloquear":
 			r[k] = {"recuo_px": maxf(float(it.get("recuo_px", 0.0)), 0.0), "ticks": maxi(int(it.get("ticks", 1)), 1)}
 	return r
