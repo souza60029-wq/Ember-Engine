@@ -29,6 +29,7 @@ const NORM_GANHO_DB := 5.0
 const NORM_TETO_DB := -1.0
 
 var _canais: Array[AudioStreamPlayer] = []
+var _canal_arq := {}   # player -> caminho do arquivo que ele toca (para cortar por arquivo)
 var _musicas: Array[AudioStreamPlayer] = []
 var _ativa: int = 0
 var _nome_musica: String = ""
@@ -112,8 +113,27 @@ func achar_som(evento: String, personagem_id: String = "", som_golpe: String = "
 	return _achar_base(PASTA_COMUNS + evento)
 
 
-func tocar(evento: String, personagem_id: String = "", som_golpe: String = "", vol: float = 1.0) -> void:
-	_tocar_efeito(achar_som(evento, personagem_id, som_golpe), vol)
+# corta: "nao" | "todos" (para todos os efeitos que estão tocando) | "especifico" (para só o som corta_arq)
+# | "este" (para as outras cópias do mesmo som que ainda estejam tocando, e toca de novo do começo).
+func tocar(evento: String, personagem_id: String = "", som_golpe: String = "", vol: float = 1.0, corta: String = "nao", corta_arq: String = "") -> void:
+	var caminho: String = achar_som(evento, personagem_id, som_golpe)
+	match corta:
+		"todos":
+			cortar_efeitos()
+		"especifico":
+			if corta_arq != "":
+				cortar_efeitos(achar_som("", personagem_id, corta_arq))
+		"este":
+			cortar_efeitos(caminho)
+	_tocar_efeito(caminho, vol)
+
+
+# Para os efeitos que estão tocando. caminho "" = todos; senão só os que tocam esse arquivo.
+func cortar_efeitos(caminho: String = "") -> void:
+	for p in _canais:
+		if p.playing and (caminho == "" or _canal_arq.get(p, "") == caminho):
+			p.stop()
+			_canal_arq.erase(p)
 
 
 func tocar_interface(nome: String) -> void:
@@ -309,6 +329,7 @@ func _tocar_efeito(caminho: String, vol: float = 1.0) -> void:
 	livre.stream = stream
 	livre.volume_db = linear_to_db(clampf(vol, 0.001, 1.0))
 	livre.play()
+	_canal_arq[livre] = caminho
 
 
 func _achar_no_personagem(personagem_id: String, relativo: String) -> String:

@@ -37,6 +37,7 @@ func _init() -> void:
 	_testar_magia_camada()
 	_testar_queda_paredes()
 	_testar_grupos_zoom_trava()
+	_testar_update_treino()
 	print("Resultado: %d ok, %d falha(s)" % [passou, falhas])
 	quit(1 if falhas > 0 else 0)
 
@@ -638,7 +639,6 @@ func _testar_charge_e_config() -> void:
 	c.definir_golpes([chute])
 	c.resetar(300.0, true)
 	c.forge = cfg
-	c.escala_sprite = 2.0
 	c.escala_fisica = 2.0
 	c.atualizar(Vector2(1, 0), _sem_botoes())
 	c.atualizar(Vector2.ZERO, _sem_botoes())
@@ -650,7 +650,6 @@ func _testar_charge_e_config() -> void:
 	d.definir_golpes([chute])
 	d.resetar(300.0, true)
 	d.forge = cfg
-	d.escala_sprite = 2.0
 	d.escala_fisica = 2.0
 	d.atualizar(Vector2(1, 0), _sem_botoes())
 	for i in 40:
@@ -719,7 +718,8 @@ func _testar_luta_camera_pushbox() -> void:
 	_checar("pulo por cima: sem contato na vertical, não empurra", absf(luta.p1.pos.x - 1400.0) < 0.01)
 	_checar("câmera: perto aproxima (zoom máximo)", absf(luta._zoom_alvo(100.0) - Combate.ZOOM_MAX) < 0.001)
 	_checar("câmera: longe volta para a tela cheia (zoom mínimo)", absf(luta._zoom_alvo(900.0) - Combate.ZOOM_MIN) < 0.001)
-	_checar("chão 30% menor que o antigo (60 px -> 42 px)", absf((540.0 - Combate.CHAO_Y) - 42.0) < 0.001)
+	_checar("chão mais baixo: pés a 12 px da borda de baixo", absf((540.0 - Combate.CHAO_Y) - 12.0) < 0.001)
+	_checar("câmera: pulo alto abre o zoom (mas nunca abaixo do mínimo)", luta._zoom_alvo(500.0, 250.0) < luta._zoom_alvo(500.0, 0.0) and luta._zoom_alvo(500.0, 250.0) >= Combate.ZOOM_MIN)
 	luta.free()
 
 
@@ -831,7 +831,7 @@ func _testar_grupos_zoom_trava() -> void:
 	_checar("curva inválida vira montanha padrão", (Formato.curva_valida(null) as Array).size() == 3)
 	var mapa := {0: 0, 1: 1, 2: 2, 3: 3}
 	var z: Dictionary = EmberForge._zoom({"modo": "out", "intensidade_pct": 80, "de": 1, "ate": -1, "mantem": false, "curva": [[0, 0], [1, 1]]}, mapa)
-	_checar("zoom lido: modo, intensidade em fração e último quadro", int(z["modo"]) == 1 and absf(float(z["intens"]) - 0.8) < 0.001 and int(z["de"]) == 1 and int(z["ate"]) == 3)
+	_checar("zoom out: modo, sem intensidade própria e último quadro", int(z["modo"]) == 1 and absf(float(z["intens"]) - 1.0) < 0.001 and int(z["de"]) == 1 and int(z["ate"]) == 3)
 	_checar("sem zoom = vazio", (EmberForge._zoom(null, mapa) as Dictionary).is_empty())
 	var tv: Dictionary = EmberForge._trava({"modo": "quadros", "de": 1, "ate": 2, "quebra": ["soco"]}, mapa)
 	_checar("trava lida: quadros e golpes de quebra", str(tv["modo"]) == "quadros" and int(tv["de"]) == 1 and int(tv["ate"]) == 2 and (tv["quebra"] as Array) == ["soco"])
@@ -850,3 +850,41 @@ func _testar_grupos_zoom_trava() -> void:
 	a.cobrar_custo_pendente({"forge_move": "super_x"})
 	_checar("custo 'só se acertar' é cobrado ao acertar", is_equal_approx(a.barra.valor, 40.0) and a._custo_pend.is_empty())
 	_checar("sem trava, nada é travado", not a._trava_vale() and not a._travado_golpe({"forge_move": "x"}, false))
+
+
+
+func _testar_update_treino() -> void:
+	print("Áudio com corte, parede, curva de pulo, Barra de Força e menu de treino")
+	var arq := {"a": "sons/a.ogg", "b": "sons/b.ogg"}
+	var ss: Array = EmberForge._sons_frame([{"id": "a", "corta": "especifico", "corta_id": "b"}, {"id": "b", "corta": "todos"}, {"id": "a", "corta": "lixo"}], arq)
+	_checar("som: corta específico guarda o arquivo alvo", str(ss[0]["corta"]) == "especifico" and str(ss[0]["corta_arq"]) == "sons/b.ogg")
+	_checar("som: corta todos e valor inválido vira 'nao'", str(ss[1]["corta"]) == "todos" and str(ss[2]["corta"]) == "nao")
+	var q: Dictionary = EmberForge._config({"queda": {"parede_ticks": 240}})
+	_checar("config: tempo preso na parede", int(q["queda"]["parede"]) == 240)
+	var pl: Dictionary = EmberForge._pulos({"normal": {"altura": 100, "ticks_no_ar": 40, "curva": [[0, 0], [0.3, 1], [1, 0]]}})
+	_checar("pulo: curva lida", (pl["normal"]["curva"] as Array).size() == 3)
+	_checar("pulo: sem curva = vazio (parábola)", (EmberForge._pulos({"normal": {"altura": 100}})["normal"]["curva"] as Array).is_empty())
+	var par: Array = _novo_par()
+	var a = par[0]
+	a.barra.valor = 0.0
+	a._custo_pend = {"golpe": "y", "valor": 10.0, "enche": true}
+	a.cobrar_custo_pendente({"forge_move": "y"})
+	_checar("Barra de Força: enche só ao acertar", is_equal_approx(a.barra.valor, 10.0))
+	_checar("golpe que enche não exige barra", Barra.custo_do_golpe({"custo": 100, "barra_enche": true}) == 0.0 and Barra.custo_do_golpe({"custo": 100}) == 20.0)
+	var mt = preload("res://engine/luta/MenuTreino.gd").new()
+	mt.alternar()
+	var abriu: bool = mt.aberto
+	mt.alternar()
+	_checar("menu treino: abre e fecha", abriu and not mt.aberto)
+	mt.cfg["acao"] = 1
+	var l = preload("res://engine/luta/Luta.gd").new()
+	l.p2.resetar(1500.0, false)
+	var e: Dictionary = mt.entrada_p2(l)
+	_checar("menu treino: P2 pula repetindo", (e["dir"] as Vector2).y < 0.0)
+	mt.cfg["acao"] = 0
+	mt.cfg["golpe"] = 1
+	mt._t = 0
+	_checar("menu treino: golpe LP no começo do ciclo (2,5 s)", bool(mt.entrada_p2(l)["raw"]["LP"]))
+	mt._t = 10
+	_checar("menu treino: sem golpe no meio do ciclo", not bool(mt.entrada_p2(l)["raw"]["LP"]))
+	l.free()

@@ -62,7 +62,7 @@ func _ready() -> void:
 
 	_botao = BotaoVoltar.new()
 	_botao.visible = false
-	_botao.pressionado.connect(ir_para_menu)
+	_botao.pressionado.connect(_ao_apertar_menu)
 	add_child(_botao)
 
 	# Começa preto e revela.
@@ -153,6 +153,15 @@ func ir_para_selecao(modo: String) -> void:
 
 func ir_para_exportar() -> void:
 	_ir(CENA_EXPORTAR, false)
+
+
+# Botão MENU da luta: no modo treino abre o menu de pausa; nos outros modos volta ao menu principal.
+func _ao_apertar_menu() -> void:
+	var cena: Node = get_tree().current_scene
+	if modo_luta == "treino" and cena != null and cena.has_method("alternar_menu_treino"):
+		if cena.alternar_menu_treino():
+			return
+	ir_para_menu()
 
 
 func ir_para_menu() -> void:

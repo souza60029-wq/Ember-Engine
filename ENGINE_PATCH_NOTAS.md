@@ -37,3 +37,6 @@ Ver ADENDO_QUEDA_PAREDES_UPDATE.md (paredes da câmera, deslocamentos, levantar 
 
 ## 0.7.0
 Ver ADENDO_GRUPOS_ZOOM_TRAVA.md (categorias, grupos, barra, vida do FINAL, zoom, trava de movimento).
+
+## 0.8.0
+Ver ADENDO_TREINO_AUDIO_CAMERA.md (menu de treino, corte de áudio, chão/zoom, curva de pulo, Barra de Força, tempo na parede).

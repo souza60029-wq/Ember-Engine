@@ -130,6 +130,8 @@ var _bt_antes: Dictionary = {}
 var _grav: float = GRAVIDADE        # gravidade do momento (os pulos do arquivo mudam)
 var _pulo_atual: String = ""        # normal, alto, sombra_alto ou sombra_baixo (pulos do arquivo)
 var _pulo_ticks: int = 0
+var _pulo_curva: Array = []   # curva da Forge para a altura do pulo (vazio = parábola da física)
+var _pulo_alt: float = 0.0
 var _anim_nome: String = ""         # animação do Forge em curso e há quantos ticks ela toca
 var _anim_t: int = 0
 var _som_nome: String = ""
@@ -590,7 +592,10 @@ func _trv_iniciar(nm: String) -> void:
 func cobrar_custo_pendente(g: Dictionary) -> void:
 	if _custo_pend.is_empty() or str(g.get("forge_move", "")) != str(_custo_pend["golpe"]):
 		return
-	barra.gastar(minf(float(_custo_pend["valor"]), barra.valor))
+	if bool(_custo_pend.get("enche", false)):
+		barra.encher(float(_custo_pend["valor"]))
+	else:
+		barra.gastar(minf(float(_custo_pend["valor"]), barra.valor))
 	_custo_pend = {}
 
 
@@ -792,6 +797,12 @@ func _t_caido(blowoff: bool) -> int:
 	if q.is_empty():
 		return CAIDO_BLOWOFF if blowoff else CAIDO_FRAMES
 	return maxi(int(q["caido"]), CAIDO_BLOWOFF if blowoff else 1)
+
+
+# Ticks que fica preso na parede depois do efeito Wall (config.queda.parede, padrão 150).
+func _t_parede() -> int:
+	var q: Dictionary = _cfg("queda")
+	return 150 if q.is_empty() else int(q.get("parede", 150))
 
 
 func _t_levantando() -> int:
@@ -1138,7 +1149,8 @@ func _sons_forge() -> void:
 func _emitir_sons(f: Dictionary, quando: String) -> void:
 	for s in f.get("sons", []):
 		if str(s["quando"]) == quando:
-			eventos.append({"tipo": "som_forge", "golpe": {}, "arquivo": str(s["arquivo"]), "vol": float(s["vol"]), "canal": str(s["canal"])})
+			eventos.append({"tipo": "som_forge", "golpe": {}, "arquivo": str(s["arquivo"]), "vol": float(s["vol"]), "canal": str(s["canal"]),
+				"corta": str(s.get("corta", "nao")), "corta_arq": str(s.get("corta_arq", ""))})
 
 
 # Sons "acertar" e "bloqueado" do frame atual do golpe (a Luta chama quando o golpe conecta).
@@ -1228,6 +1240,7 @@ func resetar(x: float, olhando_direita: bool) -> void:
 	_grav = GRAVIDADE
 	_pulo_atual = ""
 	_pulo_ticks = 0
+	_pulo_curva = []
 	_hist_bt.clear()
 	_bt_antes = {}
 	_anim_nome = ""
@@ -1445,8 +1458,14 @@ func _executar(g: Dictionary, encadeado: bool = false) -> void:
 		carga_tras_t = 0.0
 		carga_baixo_t = 0.0
 	var custo: float = Barra.custo_do_golpe(g)
+	var ganho: float = Barra.ganho_do_golpe(g)
 	_custo_pend = {}
-	if custo > 0.0:
+	if ganho > 0.0:
+		if bool(g.get("custo_so_acerto", false)):
+			_custo_pend = {"golpe": str(g.get("forge_move", "")), "valor": ganho, "enche": true}   # enche só se acertar
+		else:
+			barra.encher(ganho)
+	elif custo > 0.0:
 		if bool(g.get("custo_so_acerto", false)):
 			_custo_pend = {"golpe": str(g.get("forge_move", "")), "valor": custo}   # cobrado só se acertar
 		else:
@@ -1769,10 +1788,13 @@ func _processar_decolagem(dir: Vector2) -> void:
 		_pulo_ticks = int(dados_pulo["ticks"])
 		_grav = 8.0 * altura / (t_ar * t_ar)
 		vel.y = -4.0 * altura / t_ar
+		_pulo_curva = dados_pulo.get("curva", []) as Array
+		_pulo_alt = altura
 		var lado: float = 0.0 if absf(pulo_direcao_x) < 0.1 else signf(pulo_direcao_x)
 		vel.x = lado * float(dados_pulo["avanco"]) * escala_fisica / t_ar * _mult_vel()
 	else:
 		_pulo_ticks = 0
+		_pulo_curva = []
 		_grav = GRAVIDADE
 		if pulo_sombra:
 			vel.y = VEL_SOMBRA_ALTO if alto else VEL_SOMBRA_BAIXO
@@ -2048,7 +2070,7 @@ func receber_acerto(g: Dictionary, dano: float) -> void:
 			var pd2: float = minf(parede_dir, LIMITE_DIR)
 			var alvo: float = pd2 + 40.0 if dir > 0.0 else pe2 - 40.0
 			_wall = true
-			duracao = 150
+			duracao = _t_parede()
 			_ricochete = _tem_prop(g, "ricochete")
 			_wall_prox = 1.0 - clampf(absf((pd2 if dir > 0.0 else pe2) - pos.x) / Combate.ZONA_PAREDE, 0.0, 1.0)
 			_lancar_arco(alvo, ARREMESSO_FRAMES)
@@ -2077,6 +2099,7 @@ func _aplicar_hit(hit: Dictionary) -> void:
 	var dy: float = float(hit["dy"]) * escala_fisica
 	if dy > 0.0:
 		no_chao = true
+		_pulo_curva = []
 		_grav = GRAVIDADE
 		vel.y = -sqrt(2.0 * GRAVIDADE * dy)
 
@@ -2110,6 +2133,7 @@ func _lancar_arco(alvo_x: float, frames: int, altura: float = -1.0) -> void:
 	var t_ar: float = float(frames) * DT
 	_grav = GRAVIDADE if altura < 0.0 else 8.0 * altura / (t_ar * t_ar)
 	arremessado = true
+	_pulo_curva = []
 	no_chao = true
 	vel.x = (alvo_x - pos.x) / t_ar
 	vel.y = -_grav * DT * float(frames + 1) * 0.5
@@ -2184,12 +2208,21 @@ func _empurrao_base() -> float:
 # ---------- Física e utilidades ----------
 
 func _aplicar_fisica() -> void:
-	if no_chao:
+	if no_chao and not _pulo_curva.is_empty() and _pulo_ticks > 0:
+		# Pulo com curva da Forge: a altura segue a "montanha" (0 a 1 da altura máxima) ao longo dos ticks no ar.
+		ar_tempo += 1
+		var u: float = clampf(float(ar_tempo) / float(_pulo_ticks), 0.0, 1.0)
+		pos.x += vel.x * DT
+		pos.y = CHAO_Y - _pulo_alt * maxf(Formato.curva_valor(_pulo_curva, u), 0.0)
+		if u >= 1.0:
+			pos.y = CHAO_Y
+	elif no_chao:
 		ar_tempo += 1
 		vel.y += _grav * DT
+		pos += vel * DT
 	else:
 		ar_tempo = 0
-	pos += vel * DT
+		pos += vel * DT
 	if pos.y >= CHAO_Y:
 		pos.y = CHAO_Y
 		if no_chao:
@@ -2198,6 +2231,7 @@ func _aplicar_fisica() -> void:
 			_grav = GRAVIDADE
 			_pulo_atual = ""
 			_pulo_ticks = 0
+			_pulo_curva = []
 			if arremessado:
 				arremessado = false
 				vel.x = 0.0

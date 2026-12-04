@@ -36,6 +36,7 @@ const RASTRO_SEG := 0.25
 
 # Botões de controle da tela (MENU e RESET): retangulares, do mesmo tamanho, no centro inferior.
 # O MENU fica em Navegacao.gd (BotaoVoltar) e usa o mesmo tamanho e a mesma linha.
+const MenuTreino = preload("res://engine/luta/MenuTreino.gd")
 const RECT_RESET := Rect2(484.0, 500.0, 120.0, 34.0)
 
 const COR_P1 := Color(0.9, 0.15, 0.15)
@@ -65,6 +66,8 @@ var toques := {}
 var mask1 := {}
 var mask2 := {}
 var ko_t := 0
+var treino = MenuTreino.new()      # menu de pausa e boneco do modo treino
+var _modo_treino: bool = true
 var _cenario: Texture2D = null      # fundo do modo (treino: sala de treino, parte 2)
 var _cam_x: float = Combate.LARGURA_CENARIO * 0.5   # centro da câmera no mundo
 var _cam_zoom: float = 1.0
@@ -101,6 +104,7 @@ func _aplicar_video() -> void:
 # O cenário vem do modo escolhido no menu (treino: sala de treino, parte 2). Sem imagem: fundo liso.
 func _carregar_cenario() -> void:
 	var modo: String = str(get_node("/root/Navegacao").modo_luta) if has_node("/root/Navegacao") else "treino"
+	_modo_treino = modo == "treino"
 	_cenario = Sprites.textura(CENARIO_TREINO) if modo == "treino" else null
 
 
@@ -120,10 +124,29 @@ func _precarregar(dados: Dictionary, pasta: String) -> void:
 func _process(_delta: float) -> void:
 	queue_redraw()
 
+# Chamado pelo botão MENU (Navegacao): no treino abre/fecha o menu de pausa. Devolve false fora do treino.
+func alternar_menu_treino() -> bool:
+	if not _modo_treino:
+		return false
+	treino.alternar()
+	toques.clear()
+	return true
+
+
 func _physics_process(_delta: float) -> void:
+	if _modo_treino and treino.aberto:
+		return   # menu de pausa aberto: a luta fica parada
 	_pre = [_foto(p1, dados1, pasta1), _foto(p2, dados2, pasta2)]
 	_passo_jogador(p1, _digital(_dir_pad(0) + _vec_dpad()), _entrada_p1(), mask1)
-	_passo_jogador(p2, _digital(_dir_pad(1)), _entrada_pad(1, 2), mask2)
+	var dir2: Vector2 = _digital(_dir_pad(1))
+	var raw2: Dictionary = _entrada_pad(1, 2)
+	if _modo_treino:
+		var bo: Dictionary = treino.entrada_p2(self)
+		if (bo["dir"] as Vector2) != Vector2.ZERO:
+			dir2 = bo["dir"]
+		for k in TECLAS:
+			raw2[k] = bool(raw2.get(k, false)) or bool(bo["raw"][k])
+	_passo_jogador(p2, dir2, raw2, mask2)
 	_proximidade()
 	_resolver_combate(p1, p2)
 	_resolver_combate(p2, p1)
@@ -133,6 +156,8 @@ func _physics_process(_delta: float) -> void:
 	_limitar_distancia()
 	_atualizar_camera()
 	_atualizar_zoom_fx()
+	if _modo_treino:
+		treino.passo(self)
 	_tocar_eventos(p1, id1)
 	_tocar_eventos(p2, id2)
 	_passo_projeteis()
@@ -242,7 +267,7 @@ func _tocar_eventos(p, id: String) -> void:
 			"som_quadro":
 				audio.tocar("", id, str(ev["arquivo"]))
 			"som_forge":
-				audio.tocar("", id, str(ev["arquivo"]), float(ev["vol"]))
+				audio.tocar("", id, str(ev["arquivo"]), float(ev["vol"]), str(ev.get("corta", "nao")), str(ev.get("corta_arq", "")))
 			"acerto":
 				audio.tocar("impacto_forte" if int(g["forca"]) >= 2 else "impacto_leve", id)
 			"bloqueio":
@@ -487,7 +512,7 @@ func _som_magia(pj: Dictionary, quando: String) -> void:
 	var id: String = id1 if pj["dono"] == p1 else id2
 	for s in f.get("sons", []):
 		if str(s["quando"]) == quando:
-			audio.tocar("", id, str(s["arquivo"]), float(s["vol"]))
+			audio.tocar("", id, str(s["arquivo"]), float(s["vol"]), str(s.get("corta", "nao")), str(s.get("corta_arq", "")))
 
 
 # Corta a fase Ativa e vai para a animação Some. Devolve true se não há Some (a magia acaba na hora).
@@ -685,6 +710,13 @@ func _desenhar_projetil_forge(pj: Dictionary) -> void:
 func _unhandled_input(ev: InputEvent) -> void:
 	var st := ev as InputEventScreenTouch
 	var sd := ev as InputEventScreenDrag
+	if _modo_treino and treino.aberto:
+		var clique := ev as InputEventMouseButton
+		if st != null and st.pressed:
+			treino.toque(self, st.position)
+		elif clique != null and clique.pressed and clique.button_index == MOUSE_BUTTON_LEFT:
+			treino.toque(self, clique.position)
+		return
 	if st != null:
 		if st.pressed:
 			var p_st: Vector2 = st.position
@@ -841,7 +873,7 @@ func _reiniciar_luta() -> void:
 	_cam_x = centro
 	_dist_ant = 340.0
 	_pos_ant = [p1.pos.x, p2.pos.x]
-	_cam_zoom = _zoom_alvo(340.0)
+	_cam_zoom = _zoom_alvo(340.0, 0.0)
 	_zoom_fx = 0.0
 	_zoom_fx_alvo = 0.0
 	_zfx_ant = [{}, {}]
@@ -954,8 +986,17 @@ func _separar_corpos() -> void:
 # ---------- Câmera de luta ----------
 
 # Zoom para enquadrar os dois: de ZOOM_MIN (longe, tela cheia) a ZOOM_MAX (perto).
-func _zoom_alvo(dist: float) -> float:
-	return clampf(VIEW_W / (dist + 2.0 * Combate.CAM_MARGEM), Combate.ZOOM_MIN, Combate.ZOOM_MAX)
+# alt = altura do mais alto dos dois acima do chão: quem pula faz a câmera abrir um pouco (o zoom em si
+# nunca passa de ZOOM_MIN, que é a tela inteira).
+func _zoom_alvo(dist: float, alt: float = 0.0) -> float:
+	var z: float = VIEW_W / (dist + 2.0 * Combate.CAM_MARGEM)
+	z /= 1.0 + maxf(alt, 0.0) * Combate.CAM_ALT_K / VIEW_H
+	return clampf(z, Combate.ZOOM_MIN, Combate.ZOOM_MAX)
+
+
+# Altura do lutador mais alto acima do chão (px).
+func _altura_pulo() -> float:
+	return maxf(Combate.CHAO_Y - minf(p1.pos.y, p2.pos.y), 0.0)
 
 
 # Segue o meio dos dois e ajusta o zoom com suavidade. A velocidade do zoom cresce com a rapidez com que
@@ -965,12 +1006,13 @@ func _atualizar_camera() -> void:
 	var rapidez: float = absf(dist - _dist_ant) / DT
 	_dist_ant = dist
 	var k_zoom: float = minf(Combate.CAM_ZOOM_K + rapidez * Combate.CAM_ZOOM_VEL, Combate.CAM_ZOOM_K_MAX)
-	_cam_zoom += (_zoom_alvo(dist) - _cam_zoom) * (1.0 - exp(-k_zoom * DT))
+	var alt: float = _altura_pulo()
+	_cam_zoom += (_zoom_alvo(dist, alt) - _cam_zoom) * (1.0 - exp(-k_zoom * DT))
 	var meio: float = (p1.pos.x + p2.pos.x) * 0.5
 	_cam_x += (meio - _cam_x) * (1.0 - exp(-Combate.CAM_POS_K * DT))
 	# A câmera obedece aos lutadores, nunca o contrário: o zoom nunca fica mais fechado do que o
 	# necessário para mostrar os dois, e o centro é limitado para os dois continuarem na tela.
-	_cam_zoom = minf(_cam_zoom, _zoom_alvo(dist))
+	_cam_zoom = minf(_cam_zoom, _zoom_alvo(dist, 0.0))   # (a altura só abre o zoom; o limite de enquadrar os dois é horizontal)
 	var meia: float = VIEW_W / _cam_zoom * 0.5
 	var minx: float = minf(p1.pos.x, p2.pos.x)
 	var maxx: float = maxf(p1.pos.x, p2.pos.x)
@@ -1068,10 +1110,15 @@ func _draw() -> void:
 	_desenhar_luta()
 	Sprites.base = Transform2D.IDENTITY
 	draw_set_transform_matrix(Transform2D.IDENTITY)
-	_desenhar_hud()
+	if not _modo_treino or treino.hud_ligado():
+		_desenhar_hud()
+	if _modo_treino:
+		treino.desenhar_dados(self)
 	_desenhar_controles()
 	if aviso != "":
 		_texto(aviso, Vector2(20.0, 520.0), 12, Color(1.0, 0.8, 0.5))
+	if _modo_treino:
+		treino.desenhar(self)
 
 func _texto(s: String, pos: Vector2, tam: int = 14, cor: Color = Color.WHITE) -> void:
 	draw_string(ThemeDB.fallback_font, pos, s, HORIZONTAL_ALIGNMENT_LEFT, -1.0, tam, cor)

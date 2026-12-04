@@ -39,5 +39,20 @@ func estoques_disponiveis() -> int:
 
 
 # Custo de barra de um golpe, já na escala de 100.
+# Golpe que ENCHE a barra (barra_enche) não cobra nada: o valor dele é o ganho.
 static func custo_do_golpe(g: Dictionary) -> float:
+	if bool(g.get("barra_enche", false)):
+		return 0.0
 	return float(g["custo"]) * ESCALA_LEGADO
+
+
+# Quanto o golpe enche a barra (já na escala de 100). 0 se o golpe gasta em vez de encher.
+static func ganho_do_golpe(g: Dictionary) -> float:
+	if not bool(g.get("barra_enche", false)):
+		return 0.0
+	return float(g["custo"]) * ESCALA_LEGADO
+
+
+# Enche exatamente q (sem o multiplicador de ganho do combate).
+func encher(q: float) -> void:
+	valor = clampf(valor + q, 0.0, maximo)

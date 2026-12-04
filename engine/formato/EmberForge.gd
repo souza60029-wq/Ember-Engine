@@ -164,6 +164,7 @@ static func importar_texto(texto: String, pasta: String) -> Dictionary:
 		# Barra de especial: a Forge manda % da barra (100 = cheia); a engine guarda na escala antiga (x5).
 		g["custo"] = int(round(float(mv["custo_pct"]) / 0.2))
 		g["custo_so_acerto"] = bool(mv["custo_so_acerto"])
+		g["barra_enche"] = bool(mv["barra_enche"])
 		g["vida_max"] = float(mv["vida_max"])
 		g["zoom"] = mv["zoom"]
 		g["versao"] = str(mv["versao"])
@@ -252,7 +253,8 @@ static func _pulos(v: Variant) -> Dictionary:
 			"ticks": clampi(int(p.get("ticks_no_ar", 50)), 10, 300),
 			"avanco": clampf(float(p.get("avanco", 0.0)), 0.0, 1200.0),
 			"saida": clampi(int(p.get("saida_ticks", 0)), 0, 60),   # ticks no chão (agachada) antes de sair
-			"input": Formato.normalizar_input(p.get("input", {}))}
+			"input": Formato.normalizar_input(p.get("input", {})),
+			"curva": (Formato.curva_valida(p["curva"]) if typeof(p.get("curva", null)) == TYPE_ARRAY and (p["curva"] as Array).size() >= 2 else [])}
 	return r
 
 
@@ -281,7 +283,7 @@ static func _config(v: Variant) -> Dictionary:
 	if typeof(c.get("queda", null)) == TYPE_DICTIONARY:
 		var q: Dictionary = c["queda"]
 		r["queda"] = {"caido": clampi(int(q.get("caido_ticks", 36)), 1, 600), "levantando": clampi(int(q.get("levantando_ticks", 18)), 1, 600),
-			"acertavel": clampi(int(q.get("acertavel_ticks", 90)), 0, 600)}
+			"acertavel": clampi(int(q.get("acertavel_ticks", 90)), 0, 600), "parede": clampi(int(q.get("parede_ticks", 150)), 10, 900)}
 	if c.has("buffer_ticks"):
 		r["buffer"] = clampi(int(c["buffer_ticks"]), 0, 30)
 	return r
@@ -303,10 +305,6 @@ static func _movelist(v: Variant) -> Array:
 			"comando": Formato.normalizar_input(e.get("comando", {})), "comando_texto": str(e.get("comando_texto", "")),
 			"versao": str(e.get("versao", "unica")), "versao_fraca": str(e.get("versao_fraca", "")), "versao_forte": str(e.get("versao_forte", ""))})
 	return r
-
-
-	return r
-
 
 # Variações / passos de cadeia de um grupo da movelist: {id, nome, comando, comando_texto}.
 static func _lista_cmd(v: Variant) -> Array:
@@ -473,7 +471,9 @@ static func _zoom(v: Variant, mapa: Dictionary) -> Dictionary:
 	var de: int = int(mapa.get(int(v.get("de", 0)), 0))
 	var ate_f: int = int(v.get("ate", -1))
 	var ate: int = ult if ate_f < 0 else int(mapa.get(ate_f, ult))
-	return {"modo": 1 if str(v.get("modo", "in")) == "out" else 0, "intens": clampf(float(v.get("intensidade_pct", 30.0)), 1.0, 300.0) / 100.0,
+	var saida: bool = str(v.get("modo", "in")) == "out"
+	# Zoom out só desfaz o zoom in: não tem intensidade própria (sempre remove tudo, seguindo a curva).
+	return {"modo": 1 if saida else 0, "intens": 1.0 if saida else clampf(float(v.get("intensidade_pct", 30.0)), 1.0, 300.0) / 100.0,
 		"de": de, "ate": maxi(ate, de), "mantem": bool(v.get("mantem", false)), "curva": Formato.curva_valida(v.get("curva", null))}
 
 
@@ -522,7 +522,7 @@ static func _proximo(v: Variant) -> Dictionary:
 	return {"se": str(v["se"]), "sub": str(v.get("sub", "")), "espera": clampi(int(round(float(v.get("espera_ms", 0)) * 60.0 / 1000.0)), 0, 600)}
 
 
-# Sons do frame: [{arquivo, vol (0-1), canal (sfx|voz), quando (inicio|acertar|bloqueado)}].
+# Sons do frame: [{arquivo, vol (0-1), canal (sfx|voz), quando (inicio|acertar|bloqueado), corta (nao|todos|especifico|este), corta_arq}].
 static func _sons_frame(v: Variant, sons_arq: Dictionary) -> Array:
 	var r: Array = []
 	if typeof(v) != TYPE_ARRAY:
@@ -532,7 +532,9 @@ static func _sons_frame(v: Variant, sons_arq: Dictionary) -> Array:
 			var q: String = str(s.get("quando", "inicio"))
 			r.append({"arquivo": sons_arq[str(s["id"])], "vol": clampf(float(s.get("vol", 100)) / 100.0, 0.0, 1.0),
 				"canal": "voz" if str(s.get("canal", "sfx")) == "voz" else "sfx",
-				"quando": q if ["inicio", "acertar", "bloqueado"].has(q) else "inicio"})
+				"quando": q if ["inicio", "acertar", "bloqueado"].has(q) else "inicio",
+				"corta": str(s.get("corta", "nao")) if ["todos", "especifico", "este"].has(str(s.get("corta", "nao"))) else "nao",
+				"corta_arq": str(sons_arq.get(str(s.get("corta_id", "")), ""))})
 	return r
 
 
@@ -714,6 +716,7 @@ static func _move(nome: String, m: Dictionary, arquivos: Dictionary, tamanhos: D
 		"cadeia_do_grupo": bool(m.get("cadeia_do_grupo", false)),
 		"custo_pct": clampf(float(m.get("custo_barra_pct", 0.0)), 0.0, 100.0),
 		"custo_so_acerto": bool(m.get("gasta_so_ao_acertar", false)),
+		"barra_enche": bool(m.get("barra_enche", false)),
 		"vida_max": clampf(float(m.get("vida_max_pct", 100.0)), 1.0, 100.0),
 		"zoom": _zoom(m.get("zoom", null), mapa),
 		"trava_mov": _trava(m.get("trava_mov", null), mapa),
