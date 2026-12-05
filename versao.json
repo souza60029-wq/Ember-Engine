@@ -1,9 +1,9 @@
 {
- "versao": "0.8.1",
+ "versao": "0.8.2",
  "repositorio": "souza60029-wq/Ember-Engine",
  "branch": "main",
  "notas": [
-  "Recovery e trava sem brechas, pouso com recovery, corrida corrigida, deslocamento Y, curva sem patamar e importação com confirmação"
+  "Corrige personagem travado no chão depois do pulo; intervalo entre saltos; números no gráfico do pulo"
  ],
  "arquivos": {
   "engine/atualizacao/Atualizador.gd": "c4a33a8b355fea039635a86a5d598f1c0d44d68bac3e059e89721fa484f5e616",
@@ -17,7 +17,7 @@
   "engine/editor/EditorBlocos.gd": "ea335f4499b83e528ebaeae6c96c176777222a90d31be65fb3abd9392637f079",
   "engine/editor/EditorPersonagem.gd": "3fa843130325030dcc8e680c8f468bdcf5137f4f24ca6cf89338e2330ff1343c",
   "engine/exportar/TelaExportar.gd": "a61ea9c64f4ba0d7b61999af040e77cb48121110343f6ef84d3434d346d6f4b3",
-  "engine/formato/EmberForge.gd": "2c66b13f6d54668f915b80773693fa256e80f4ec56cc1592cab976a24133e74e",
+  "engine/formato/EmberForge.gd": "fccb6e359c30e1a3491ea24beeaef1d847c2a962dfea22781b8dc6a21f10bacb",
   "engine/formato/Formato.gd": "f10dda107836621987f5d84457c7ecde17748bf80800d158fba7899fabe15a79",
   "engine/formato/Medidas.gd": "08ea2d6f9fe212b94d8fc4e91f7d64548a036a9db20d42dc90e1fe13105fd922",
   "engine/formato/Pacote.gd": "9763469eede557e0da41e27dc31df7614ec5480ae07ad32dc704f2e8f0011530",
@@ -34,7 +34,7 @@
   "engine/nucleo/Combate.gd": "1d3c7068761642611fe9d724f5d18b30eb6393d440cd61ec6fb1b137f2ca0ff0",
   "engine/nucleo/Fonte.gd": "b0f40cb5bb1419df66e27a52b856ea4949df8f6329a619d9340b4b1f739917d9",
   "engine/nucleo/Glifos.gd": "a11be6fbdc4d75b9cd25be2e02441f7345778d0db845cbb32f23578b11cfa39c",
-  "engine/nucleo/Personagem.gd": "e0f5137b9cdfa43d061c7366835f27cd0beec9fc68f89f6d3b95e260fb915573",
+  "engine/nucleo/Personagem.gd": "ca3a72f482051fca8691d4ff2a7810567354edffa1b91eab9c6ebd535fb0fee4",
   "engine/nucleo/Seletor.gd": "1f9810497e82aa1c644414c632d434bae1ad5394d2313203818ccbf1ae2958e9",
   "engine/nucleo/Sprites.gd": "eb957945341e7e828518e40347678fb490b6f5f2b77df77f636053448764be87",
   "engine/selecao/Selecao.gd": "f421d613c069fcd7ccce19c6af71bdae5eec5a36facbe36eae4b264d2e829833",
