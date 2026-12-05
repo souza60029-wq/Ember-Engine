@@ -253,6 +253,7 @@ static func _pulos(v: Variant) -> Dictionary:
 			"ticks": clampi(int(p.get("ticks_no_ar", 50)), 10, 300),
 			"avanco": clampf(float(p.get("avanco", 0.0)), 0.0, 1200.0),
 			"saida": clampi(int(p.get("saida_ticks", 0)), 0, 60),   # ticks no chão (agachada) antes de sair
+			"intervalo": clampi(int(p.get("intervalo_ticks", 0)), 0, 120),
 			"input": Formato.normalizar_input(p.get("input", {})),
 			"curva": (Formato.curva_valida(p["curva"]) if typeof(p.get("curva", null)) == TYPE_ARRAY and (p["curva"] as Array).size() >= 2 else [])}
 	return r

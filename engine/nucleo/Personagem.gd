@@ -133,6 +133,8 @@ var _pulo_ticks: int = 0
 var _pulo_curva: Array = []   # curva da Forge para a altura do pulo (vazio = parábola da física)
 var _pulo_alt: float = 0.0
 var _pouso_t: int = 0                # ticks de recovery de aterrissagem que faltam (quadros "recovery" no fim do pulo)
+var _pulo_espera: int = 0              # ticks que faltam para poder pular de novo (intervalo entre saltos)
+var _manter_t: int = 0
 var _pouso_move: String = ""         # move do pulo que está tocando o recovery
 var _dy_acum: float = 0.0            # deslocamento Y (px, + = para cima) aplicado pelo bloco Deslocamento
 var _dy_tick: bool = false           # houve deslocamento Y neste tick
@@ -394,9 +396,12 @@ func _iniciar_pouso() -> void:
 	_pouso_t = 0
 	if forge.is_empty():
 		return
+	var dp: Dictionary = (forge.get("pulos", {}) as Dictionary).get(_pulo_atual, {})
+	_pulo_espera = int(dp.get("intervalo", 0))   # intervalo mínimo entre saltos (config da Forge)
 	var nm: String = nome_move()
 	var m: Dictionary = move_resolvido(nm)
-	if m.is_empty() or not (m.get("cron_loop", []) as Array).is_empty():
+	# Pulo com trechos (movimento dinâmico): o recovery da aterrissagem é tocado pelo cursor (_manter), não por aqui.
+	if m.is_empty() or bool(m.get("dinamico", false)) or not (m.get("cron_loop", []) as Array).is_empty():
 		return
 	var n: int = (m["cron"] as Array).size()
 	var k: int = _n_ar(m)
@@ -1079,6 +1084,13 @@ func _atualizar_anim() -> void:
 		return
 	_trv_t += 1
 	if _manter != "":
+		# Segurança: um recovery nunca prende o personagem por mais de 4 s.
+		_manter_t += 1
+		if _manter_t > 240:
+			_cur_fim = true
+	else:
+		_manter_t = 0
+	if _manter != "":
 		# Acabou o recovery, ou voltou a fazer o mesmo movimento (ex.: correr de novo): recomeça a animação do zero.
 		var salvo: String = _manter
 		_manter = ""
@@ -1389,6 +1401,8 @@ func atualizar(dir: Vector2, apertados: Dictionary) -> void:
 
 func _estado_livre(dir: Vector2, apertados: Dictionary, atras: bool, cima: bool) -> void:
 	var pulos_arquivo: bool = not (forge.get("pulos", {}) as Dictionary).is_empty()
+	if _pulo_espera > 0:
+		_pulo_espera -= 1
 	if _pouso_t > 0 and not no_chao:
 		# Recovery da aterrissagem: nenhuma ação (golpe, pulo, esquiva, andar) até os quadros acabarem.
 		_pouso_t -= 1
@@ -1419,7 +1433,7 @@ func _estado_livre(dir: Vector2, apertados: Dictionary, atras: bool, cima: bool)
 			else:
 				_executar_arquivo(sel)
 				return
-		if pulos_arquivo and not no_chao and not rec:
+		if pulos_arquivo and not no_chao and not rec and _pulo_espera <= 0:
 			var pulo: String = _escolher_pulo(cima)
 			if pulo != "" and not _travado_nome(["pulando", "pulando_frente", "pulando_tras"]):
 				_iniciar_decolagem(dir, pulo)
@@ -1835,6 +1849,9 @@ func _fim_do_golpe() -> void:
 # (ainda segurado = alto; já solto = baixo) e sai com a direção escolhida no início.
 func _iniciar_decolagem(dir: Vector2, pulo: String = "") -> void:
 	_pulo_atual = pulo
+	_anim_nome = ""      # a animação do pulo sempre recomeça do primeiro quadro
+	_manter = ""
+	_pouso_t = 0
 	pulo_sombra = pulo.begins_with("sombra") if pulo != "" else frames_desde_baixo <= JANELA_PULO_SOMBRA
 	pulo_direcao_x = dir.x if absf(dir.x) > DIRECAO_SALTO_MIN else 0.0
 	estado = Estado.DECOLANDO

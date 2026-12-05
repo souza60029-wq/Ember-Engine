@@ -1,2 +1,2 @@
-0.8.1
-Recovery e trava sem brechas, pouso com recovery, corrida corrigida, deslocamento Y, curva sem patamar e importação com confirmação
+0.8.2
+Corrige personagem travado no chão depois do pulo; intervalo entre saltos; números no gráfico do pulo
