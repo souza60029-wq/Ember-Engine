@@ -29,6 +29,7 @@ const NORM_GANHO_DB := 5.0
 const NORM_TETO_DB := -1.0
 
 var _canais: Array[AudioStreamPlayer] = []
+var _tween_canal := {}   # player -> Tween de fade/corte
 var _canal_arq := {}   # player -> caminho do arquivo que ele toca (para cortar por arquivo)
 var _musicas: Array[AudioStreamPlayer] = []
 var _ativa: int = 0
@@ -115,7 +116,8 @@ func achar_som(evento: String, personagem_id: String = "", som_golpe: String = "
 
 # corta: "nao" | "todos" (para todos os efeitos que estão tocando) | "especifico" (para só o som corta_arq)
 # | "este" (para as outras cópias do mesmo som que ainda estejam tocando, e toca de novo do começo).
-func tocar(evento: String, personagem_id: String = "", som_golpe: String = "", vol: float = 1.0, corta: String = "nao", corta_arq: String = "") -> void:
+# ajuste (opcional, da Forge): {ini, fim, fi, fo} em ms = começar em, terminar em (0 = até o fim), fade in, fade out.
+func tocar(evento: String, personagem_id: String = "", som_golpe: String = "", vol: float = 1.0, corta: String = "nao", corta_arq: String = "", ajuste: Dictionary = {}) -> void:
 	var caminho: String = achar_som(evento, personagem_id, som_golpe)
 	match corta:
 		"todos":
@@ -125,7 +127,7 @@ func tocar(evento: String, personagem_id: String = "", som_golpe: String = "", v
 				cortar_efeitos(achar_som("", personagem_id, corta_arq))
 		"este":
 			cortar_efeitos(caminho)
-	_tocar_efeito(caminho, vol)
+	_tocar_efeito(caminho, vol, ajuste)
 
 
 # Para os efeitos que estão tocando. caminho "" = todos; senão só os que tocam esse arquivo.
@@ -317,7 +319,7 @@ func _fade(p: AudioStreamPlayer, alvo: float, parar_no_fim: bool) -> void:
 		t.tween_callback(p.stop)
 
 
-func _tocar_efeito(caminho: String, vol: float = 1.0) -> void:
+func _tocar_efeito(caminho: String, vol: float = 1.0, ajuste: Dictionary = {}) -> void:
 	var stream = _carregar(caminho)
 	if stream == null:
 		return
@@ -327,9 +329,35 @@ func _tocar_efeito(caminho: String, vol: float = 1.0) -> void:
 			livre = p
 			break
 	livre.stream = stream
-	livre.volume_db = linear_to_db(clampf(vol, 0.001, 1.0))
-	livre.play()
+	var alvo_db: float = linear_to_db(clampf(vol, 0.001, 1.0))
+	livre.volume_db = alvo_db
+	var ini: float = maxf(float(ajuste.get("ini", 0)), 0.0) / 1000.0
+	var fim: float = maxf(float(ajuste.get("fim", 0)), 0.0) / 1000.0
+	var fade_in: float = maxf(float(ajuste.get("fi", 0)), 0.0) / 1000.0
+	var fade_out: float = maxf(float(ajuste.get("fo", 0)), 0.0) / 1000.0
+	if _tween_canal.has(livre) and _tween_canal[livre] != null:
+		(_tween_canal[livre] as Tween).kill()
+	_tween_canal.erase(livre)
+	if ini > 0.0 and ini < stream.get_length():
+		livre.play(ini)
+	else:
+		ini = 0.0
+		livre.play()
 	_canal_arq[livre] = caminho
+	if fade_in > 0.0:
+		livre.volume_db = -80.0
+	if fade_in > 0.0 or fade_out > 0.0 or fim > ini:
+		# Tween único por canal: fade in, espera, fade out e para no "terminar em".
+		var total: float = (fim if fim > ini else stream.get_length()) - ini
+		var tw: Tween = create_tween()
+		_tween_canal[livre] = tw
+		if fade_in > 0.0:
+			tw.tween_property(livre, "volume_db", alvo_db, minf(fade_in, total))
+		var espera: float = maxf(total - maxf(fade_in, 0.0) - fade_out, 0.0) if fade_in > 0.0 else maxf(total - fade_out, 0.0)
+		tw.tween_interval(espera)
+		if fade_out > 0.0:
+			tw.tween_property(livre, "volume_db", -80.0, minf(fade_out, total))
+		tw.tween_callback(livre.stop)
 
 
 func _achar_no_personagem(personagem_id: String, relativo: String) -> String:

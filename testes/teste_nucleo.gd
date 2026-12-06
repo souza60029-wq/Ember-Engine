@@ -39,6 +39,7 @@ func _init() -> void:
 	_testar_grupos_zoom_trava()
 	_testar_update_treino()
 	_testar_recovery_curva_desloc()
+	_testar_audio_pins_geral()
 	print("Resultado: %d ok, %d falha(s)" % [passou, falhas])
 	quit(1 if falhas > 0 else 0)
 
@@ -832,7 +833,7 @@ func _testar_grupos_zoom_trava() -> void:
 	_checar("curva inválida vira montanha padrão", (Formato.curva_valida(null) as Array).size() == 3)
 	var mapa := {0: 0, 1: 1, 2: 2, 3: 3}
 	var z: Dictionary = EmberForge._zoom({"modo": "out", "intensidade_pct": 80, "de": 1, "ate": -1, "mantem": false, "curva": [[0, 0], [1, 1]]}, mapa)
-	_checar("zoom out: modo, sem intensidade própria e último quadro", int(z["modo"]) == 1 and absf(float(z["intens"]) - 1.0) < 0.001 and int(z["de"]) == 1 and int(z["ate"]) == 3)
+	_checar("zoom lido: modo, intensidade em fração e último quadro", int(z["modo"]) == 1 and absf(float(z["intens"]) - 1.0) < 0.001 and int(z["de"]) == 1 and int(z["ate"]) == 3)
 	_checar("sem zoom = vazio", (EmberForge._zoom(null, mapa) as Dictionary).is_empty())
 	var tv: Dictionary = EmberForge._trava({"modo": "quadros", "de": 1, "ate": 2, "quebra": ["soco"]}, mapa)
 	_checar("trava lida: quadros e golpes de quebra", str(tv["modo"]) == "quadros" and int(tv["de"]) == 1 and int(tv["ate"]) == 2 and (tv["quebra"] as Array) == ["soco"])
@@ -915,3 +916,14 @@ func _testar_recovery_curva_desloc() -> void:
 	a.no_chao = false
 	a._estado_livre(Vector2(0.0, -1.0), {}, false, true)
 	_checar("pouso: segurando cima não pula de novo durante o recovery", a._pouso_t == 4 and a.estado == Personagem.Estado.PARADO)
+
+
+func _testar_audio_pins_geral() -> void:
+	print("Áudio (trecho/fade), sprites na curva do pulo")
+	var sa := EmberForge._sons_frame([{"id": "a", "ini_ms": 500, "fim_ms": 1500, "fade_in_ms": 100, "fade_out_ms": 200}], {"a": "res://x.ogg"})
+	_checar("som: trecho e fades lidos", sa.size() == 1 and sa[0]["ini"] == 500 and sa[0]["fim"] == 1500 and sa[0]["fi"] == 100 and sa[0]["fo"] == 200)
+	var sb := EmberForge._sons_frame([{"id": "a"}], {"a": "res://x.ogg"})
+	_checar("som: sem trecho = tudo zero", sb[0]["ini"] == 0 and sb[0]["fim"] == 0 and sb[0]["fi"] == 0 and sb[0]["fo"] == 0)
+	var pins := EmberForge._pins_curva([[0.0, 0.0, 0], [0.5, 1.0, 3], [0.25, 0.7, 2], [1.0, 0.0, 0]])
+	_checar("pins: só pontos com quadro, em ordem", pins.size() == 2 and pins[0]["i"] == 1 and pins[1]["i"] == 2 and float(pins[0]["t"]) < float(pins[1]["t"]))
+	_checar("pins: curva sem 3º valor = vazio", EmberForge._pins_curva([[0.0, 0.0], [1.0, 0.0]]).is_empty())

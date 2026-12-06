@@ -267,7 +267,7 @@ func _tocar_eventos(p, id: String) -> void:
 			"som_quadro":
 				audio.tocar("", id, str(ev["arquivo"]))
 			"som_forge":
-				audio.tocar("", id, str(ev["arquivo"]), float(ev["vol"]), str(ev.get("corta", "nao")), str(ev.get("corta_arq", "")))
+				audio.tocar("", id, str(ev["arquivo"]), float(ev["vol"]), str(ev.get("corta", "nao")), str(ev.get("corta_arq", "")), ev)
 			"acerto":
 				audio.tocar("impacto_forte" if int(g["forca"]) >= 2 else "impacto_leve", id)
 			"bloqueio":
@@ -512,7 +512,7 @@ func _som_magia(pj: Dictionary, quando: String) -> void:
 	var id: String = id1 if pj["dono"] == p1 else id2
 	for s in f.get("sons", []):
 		if str(s["quando"]) == quando:
-			audio.tocar("", id, str(s["arquivo"]), float(s["vol"]), str(s.get("corta", "nao")), str(s.get("corta_arq", "")))
+			audio.tocar("", id, str(s["arquivo"]), float(s["vol"]), str(s.get("corta", "nao")), str(s.get("corta_arq", "")), s)
 
 
 # Corta a fase Ativa e vai para a animação Some. Devolve true se não há Some (a magia acaba na hora).

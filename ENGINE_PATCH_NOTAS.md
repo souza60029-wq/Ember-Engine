@@ -43,3 +43,9 @@ Ver ADENDO_TREINO_AUDIO_CAMERA.md (menu de treino, corte de áudio, chão/zoom, 
 
 ## 0.8.1
 Ver ADENDO_RECOVERY_TRAVA_IMPORTAR.md. Corrige também um erro de indentação em Personagem.gd da 0.8.0 (curva do pulo) que impedia o script de carregar.
+
+## 0.8.2
+Corrige personagem preso no chão depois do pulo (recovery de pouso duplicado em pulo com trechos). Ver ADENDO_PULO_CORRECAO.md.
+
+## 0.9.0
+Trecho e fade de áudio; sprites presos aos pontos da curva do pulo; tema claro na Forge; ver ADENDO_AUDIO_TEMA_CURVA.md

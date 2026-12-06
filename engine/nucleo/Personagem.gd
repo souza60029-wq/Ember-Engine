@@ -132,6 +132,7 @@ var _pulo_atual: String = ""        # normal, alto, sombra_alto ou sombra_baixo 
 var _pulo_ticks: int = 0
 var _pulo_curva: Array = []   # curva da Forge para a altura do pulo (vazio = parábola da física)
 var _pulo_alt: float = 0.0
+var _pulo_pins: Array = []            # sprites fixados nos pontos da curva: [{t, i}] (quadro i a partir do instante t)
 var _pouso_t: int = 0                # ticks de recovery de aterrissagem que faltam (quadros "recovery" no fim do pulo)
 var _pulo_espera: int = 0              # ticks que faltam para poder pular de novo (intervalo entre saltos)
 var _manter_t: int = 0
@@ -280,7 +281,10 @@ func nome_move() -> String:
 			if agachado:
 				return "defesa_agachado" if defesa_aviso > 0 else "agachado"
 			return "defesa_neutra" if (defesa_aviso > 0 or guarda_aviso > 0) else "andando_costas"
-		Estado.DECOLANDO, Estado.PULANDO:
+		Estado.DECOLANDO:
+			# A animação do pulo só começa depois que sai do chão: antes disso, a agachada (ou o parado).
+			return "agachado" if not _move_ok("agachado").is_empty() else "parado"
+		Estado.PULANDO:
 			if pulo_direcao_x * frente > 0.1:
 				return "pulando_frente"
 			if pulo_direcao_x * frente < -0.1:
@@ -429,6 +433,14 @@ func _indice_forge(m: Dictionary, nome_f: String = "") -> int:
 	if n == 0 and (m.get("cron_loop", []) as Array).is_empty():
 		return -1
 	var frames: Array = m["frames"]
+	if estado == Estado.PULANDO and not _pulo_pins.is_empty() and _pulo_ticks > 0 and not frames.is_empty():
+		# Sprites fixados na curva do pulo: vale o do último ponto já alcançado.
+		var u: float = float(ar_tempo) / float(_pulo_ticks)
+		var q: int = 0
+		for pin in _pulo_pins:
+			if float(pin["t"]) <= u:
+				q = int(pin["i"])
+		return clampi(q, 0, frames.size() - 1)
 	if bool(m.get("dinamico", false)) and estado != Estado.ATACANDO:
 		return clampi(_cur_i if nome == _anim_nome else 0, 0, frames.size() - 1)
 	var t: int = 0
@@ -1211,7 +1223,8 @@ func _emitir_sons(f: Dictionary, quando: String) -> void:
 	for s in f.get("sons", []):
 		if str(s["quando"]) == quando:
 			eventos.append({"tipo": "som_forge", "golpe": {}, "arquivo": str(s["arquivo"]), "vol": float(s["vol"]), "canal": str(s["canal"]),
-				"corta": str(s.get("corta", "nao")), "corta_arq": str(s.get("corta_arq", ""))})
+				"corta": str(s.get("corta", "nao")), "corta_arq": str(s.get("corta_arq", "")),
+				"ini": int(s.get("ini", 0)), "fim": int(s.get("fim", 0)), "fi": int(s.get("fi", 0)), "fo": int(s.get("fo", 0))})
 
 
 # Sons "acertar" e "bloqueado" do frame atual do golpe (a Luta chama quando o golpe conecta).
@@ -1302,6 +1315,7 @@ func resetar(x: float, olhando_direita: bool) -> void:
 	_pulo_atual = ""
 	_pulo_ticks = 0
 	_pulo_curva = []
+	_pulo_pins = []
 	_pouso_t = 0
 	_dy_acum = 0.0
 	_hist_bt.clear()
@@ -1884,12 +1898,14 @@ func _processar_decolagem(dir: Vector2) -> void:
 		_grav = 8.0 * altura / (t_ar * t_ar)
 		vel.y = -4.0 * altura / t_ar
 		_pulo_curva = dados_pulo.get("curva", []) as Array
+		_pulo_pins = dados_pulo.get("pins", []) as Array
 		_pulo_alt = altura
 		var lado: float = 0.0 if absf(pulo_direcao_x) < 0.1 else signf(pulo_direcao_x)
 		vel.x = lado * float(dados_pulo["avanco"]) * escala_fisica / t_ar * _mult_vel()
 	else:
 		_pulo_ticks = 0
 		_pulo_curva = []
+		_pulo_pins = []
 		_grav = GRAVIDADE
 		if pulo_sombra:
 			vel.y = VEL_SOMBRA_ALTO if alto else VEL_SOMBRA_BAIXO
@@ -2195,6 +2211,7 @@ func _aplicar_hit(hit: Dictionary) -> void:
 	if dy > 0.0:
 		no_chao = true
 		_pulo_curva = []
+		_pulo_pins = []
 		_pouso_t = 0
 		_grav = GRAVIDADE
 		vel.y = -sqrt(2.0 * GRAVIDADE * dy)
@@ -2230,6 +2247,7 @@ func _lancar_arco(alvo_x: float, frames: int, altura: float = -1.0) -> void:
 	_grav = GRAVIDADE if altura < 0.0 else 8.0 * altura / (t_ar * t_ar)
 	arremessado = true
 	_pulo_curva = []
+	_pulo_pins = []
 	_pouso_t = 0
 	no_chao = true
 	vel.x = (alvo_x - pos.x) / t_ar
@@ -2333,6 +2351,7 @@ func _aplicar_fisica() -> void:
 			_pulo_atual = ""
 			_pulo_ticks = 0
 			_pulo_curva = []
+			_pulo_pins = []
 			if arremessado:
 				arremessado = false
 				vel.x = 0.0

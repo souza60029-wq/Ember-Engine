@@ -253,8 +253,9 @@ static func _pulos(v: Variant) -> Dictionary:
 			"ticks": clampi(int(p.get("ticks_no_ar", 50)), 10, 300),
 			"avanco": clampf(float(p.get("avanco", 0.0)), 0.0, 1200.0),
 			"saida": clampi(int(p.get("saida_ticks", 0)), 0, 60),   # ticks no chão (agachada) antes de sair
-			"intervalo": clampi(int(p.get("intervalo_ticks", 0)), 0, 120),
 			"input": Formato.normalizar_input(p.get("input", {})),
+			"intervalo": clampi(int(p.get("intervalo_ticks", 0)), 0, 120),
+			"pins": _pins_curva(p.get("curva", null)),
 			"curva": (Formato.curva_valida(p["curva"]) if typeof(p.get("curva", null)) == TYPE_ARRAY and (p["curva"] as Array).size() >= 2 else [])}
 	return r
 
@@ -537,7 +538,9 @@ static func _sons_frame(v: Variant, sons_arq: Dictionary) -> Array:
 				"canal": "voz" if str(s.get("canal", "sfx")) == "voz" else "sfx",
 				"quando": q if ["inicio", "acertar", "bloqueado"].has(q) else "inicio",
 				"corta": str(s.get("corta", "nao")) if ["todos", "especifico", "este"].has(str(s.get("corta", "nao"))) else "nao",
-				"corta_arq": str(sons_arq.get(str(s.get("corta_id", "")), ""))})
+				"corta_arq": str(sons_arq.get(str(s.get("corta_id", "")), "")),
+				"ini": clampi(int(s.get("ini_ms", 0)), 0, 600000), "fim": clampi(int(s.get("fim_ms", 0)), 0, 600000),
+				"fi": clampi(int(s.get("fade_in_ms", 0)), 0, 60000), "fo": clampi(int(s.get("fade_out_ms", 0)), 0, 60000)})
 	return r
 
 
@@ -589,6 +592,17 @@ static func _linha_do_tempo(frames: Array, trechos: Array, travar: int) -> Dicti
 			break
 		i = Formato.proximo_frame(i, frames.size(), trechos, estado, false)
 	return {"cron": cron, "loop": []}
+
+
+# Sprites fixados nos pontos da curva do pulo: pontos [t, v, quadro (1 = primeiro)] com quadro > 0.
+static func _pins_curva(v: Variant) -> Array:
+	var r: Array = []
+	if typeof(v) == TYPE_ARRAY:
+		for p in v:
+			if typeof(p) == TYPE_ARRAY and (p as Array).size() >= 3 and int(p[2]) > 0:
+				r.append({"t": clampf(float(p[0]), 0.0, 1.0), "i": int(p[2]) - 1})
+	r.sort_custom(func(a, b): return float(a["t"]) < float(b["t"]))
+	return r
 
 
 static func _move(nome: String, m: Dictionary, arquivos: Dictionary, tamanhos: Dictionary, espelha: bool, vazios: Dictionary, sons_arq: Dictionary = {}) -> Dictionary:
