@@ -49,3 +49,15 @@ Corrige personagem preso no chão depois do pulo (recovery de pouso duplicado em
 
 ## 0.9.0
 Trecho e fade de áudio; sprites presos aos pontos da curva do pulo; tema claro na Forge; ver ADENDO_AUDIO_TEMA_CURVA.md
+
+## 0.9.1
+Volta ao app sem congelar (áudio silenciado ao sair, importação esperando 0,5 s) e proteção contra laços infinitos.
+
+## 0.9.2
+Toque duplo para correr/backdash volta a funcionar quando o movimento de andar tem recovery (fases).
+
+## 0.9.3
+O recovery de correr também não segura o toque duplo (dá para correr de novo na hora).
+
+## 0.9.4
+Corrida: o toque duplo rápido funciona mesmo quando o andar/correr ainda está em startup/recovery. Backdash e demais regras inalteradas.

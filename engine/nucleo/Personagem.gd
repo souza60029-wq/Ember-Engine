@@ -1426,6 +1426,8 @@ func _estado_livre(dir: Vector2, apertados: Dictionary, atras: bool, cima: bool)
 		return
 	# Recovery de um movimento com fases (soltou o analógico no meio dele): só a fila de golpe vale.
 	var rec: bool = _manter != "" and not _cur_fim
+	# Só a corrida: o recovery/startup de andar ou correr não segura o toque duplo; senão o 2º toque cai dentro dele e não faz nada.
+	var rec_andar: bool = rec and (_manter == "andando_frente" or _manter == "andando_costas" or _manter == "correndo")
 	var trv: bool = _trava_vale()   # trava de movimento: sem andar, correr, pular nem esquivar (golpes de quebra passam)
 	if _modo_arquivo:
 		# Formato 2: o comando de cada golpe e de cada pulo vem do arquivo.
@@ -1458,11 +1460,16 @@ func _estado_livre(dir: Vector2, apertados: Dictionary, atras: bool, cima: bool)
 			if (_toque_duplo(4, int(bd["janela"])) if not bd.is_empty() else _entrada_mov("backdash", [4, 4])):
 				_iniciar_esquiva(Vector2(-1.0 if direita else 1.0, 0.0), true)
 				return
-		if not no_chao and not _correndo and not rec and not trv:
+		if not no_chao and not _correndo and (not rec or rec_andar) and not trv:
 			var cr: Dictionary = _cfg("corrida")
 			# Correr: 6, solta, 6 dentro da janela e mantido. Sem config, usa o input [6,6] do move.
 			if (_toque_duplo(6, int(cr["janela"])) if not cr.is_empty() else (not _move_ok("correndo").is_empty() and _entrada_mov("correndo", [6, 6]))):
 				_correndo = true
+				if rec_andar:
+					# Começou a correr: o recovery de andar acaba aqui.
+					_manter = ""
+					_anim_nome = ""
+					rec = false
 	if apertados.get("ESQ", false) and not no_chao and not rec and esquiva_trava == 0 and not _travado_nome(["roll", "roll_back"]):
 		_iniciar_esquiva(dir)
 		return
