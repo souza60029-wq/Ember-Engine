@@ -31,7 +31,7 @@
   "engine/navegacao/Navegacao.gd": "39241ebb9bdb2306d59a568c9a6a7eb46362c1a7746cfab879428a545581e516",
   "engine/nucleo/Barra.gd": "e46ba5772a1c667af0dc1b6f86c0125c606f9c924dc4bdafe89c2303e9268ab3",
   "engine/nucleo/Caixa.gd": "df7210d16f6766e2ae295f81deff67f56fd66ad6055603c6f50ccd98328e84ba",
-  "engine/nucleo/Combate.gd": "1d3c7068761642611fe9d724f5d18b30eb6393d440cd61ec6fb1b137f2ca0ff0",
+  "engine/nucleo/Combate.gd": "64111a5d0a5716be92c2a807bbd7be401edf05114368233a3f0c981f23f653e8",
   "engine/nucleo/Fonte.gd": "b0f40cb5bb1419df66e27a52b856ea4949df8f6329a619d9340b4b1f739917d9",
   "engine/nucleo/Glifos.gd": "a11be6fbdc4d75b9cd25be2e02441f7345778d0db845cbb32f23578b11cfa39c",
   "engine/nucleo/Personagem.gd": "8ac2f4617f30ea72f81363dc6afca76dc5009c6ae59edc563ae307c39079f4f9",
