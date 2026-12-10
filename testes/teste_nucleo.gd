@@ -720,7 +720,7 @@ func _testar_luta_camera_pushbox() -> void:
 	_checar("pulo por cima: sem contato na vertical, não empurra", absf(luta.p1.pos.x - 1400.0) < 0.01)
 	_checar("câmera: perto aproxima (zoom máximo)", absf(luta._zoom_alvo(100.0) - Combate.ZOOM_MAX) < 0.001)
 	_checar("câmera: longe volta para a tela cheia (zoom mínimo)", absf(luta._zoom_alvo(900.0) - Combate.ZOOM_MIN) < 0.001)
-	_checar("chão mais baixo: pés a 12 px da borda de baixo", absf((540.0 - Combate.CHAO_Y) - 12.0) < 0.001)
+	_checar("chão: pés a 28 px da borda de baixo", absf((540.0 - Combate.CHAO_Y) - 28.0) < 0.001)
 	_checar("câmera: pulo alto abre o zoom (mas nunca abaixo do mínimo)", luta._zoom_alvo(500.0, 250.0) < luta._zoom_alvo(500.0, 0.0) and luta._zoom_alvo(100.0, 250.0) >= Combate.ZOOM_MIN)
 	luta.free()
 
