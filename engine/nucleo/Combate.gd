@@ -39,7 +39,7 @@ const VEL_ANDAR: float = 400.0 * TAMANHO
 # CHAO_Y. >>> ALTURA DO CHÃO: mude CHAO_Y abaixo. Número MAIOR = personagens mais embaixo na tela
 # (540 = no limite da borda de baixo). Era 498, agora 528.
 const LARGURA_CENARIO: float = 2880.0
-const CHAO_Y: float = 528.0
+const CHAO_Y: float = 512.0
 const LIMITE_ESQ: float = 200.0
 const LIMITE_DIR: float = 2680.0
 const ZONA_PAREDE: float = 400.0   # a menos disso da parede o Blow Off arremessa contra ela
@@ -48,7 +48,7 @@ const ZONA_PAREDE: float = 400.0   # a menos disso da parede o Blow Off arremess
 const ZOOM_MIN: float = 1.0        # longe: a tela inteira (960 de largura)
 # >>> ZOOM PADRÃO DA CÂMERA: ZOOM_MAX é o mais perto que a câmera chega quando a Forge não mexe no zoom.
 # Número menor = câmera mais afastada (1.0 = tela inteira, o mais longe possível). Era 1.3, agora 1.12.
-const ZOOM_MAX: float = 1.12       # perto: aproxima
+const ZOOM_MAX: float = 1.20       # perto: aproxima
 const CAM_ALT_K: float = 0.9       # quanto o zoom abre quando alguém pula (maior = abre mais; 0 = não acompanha pulo)
 const CAM_MARGEM: float = 190.0    # folga de cada lado ao enquadrar os dois
 const CAM_POS_K: float = 7.0       # quão rápido a câmera segue (maior = mais rápido)
