@@ -253,6 +253,18 @@ func definir_forge(f: Dictionary, esc: float) -> void:
 	escala_fisica = Combate.ESCALA_FISICA
 
 
+# Prefixo dos movimentos de sprite do pulo atual: normal = "pulando", alto = "pulando_alto", etc.
+func _prefixo_pulo() -> String:
+	match _pulo_atual:
+		"alto":
+			return "pulando_alto"
+		"sombra_baixo":
+			return "pulando_sombra_baixo"
+		"sombra_alto":
+			return "pulando_sombra_alto"
+	return "pulando"
+
+
 func tem_forge() -> bool:
 	return not forge.is_empty()
 
@@ -285,11 +297,13 @@ func nome_move() -> String:
 			# A animação do pulo só começa depois que sai do chão: antes disso, a agachada (ou o parado).
 			return "agachado" if not _move_ok("agachado").is_empty() else "parado"
 		Estado.PULANDO:
+			# Cada um dos 4 pulos tem o seu conjunto de sprites; sem quadros nele, cai no do pulo normal (move_resolvido).
+			var pre: String = _prefixo_pulo()
 			if pulo_direcao_x * frente > 0.1:
-				return "pulando_frente"
+				return pre + "_frente"
 			if pulo_direcao_x * frente < -0.1:
-				return "pulando_tras"
-			return "pulando"
+				return pre + "_tras"
+			return pre
 		Estado.GOLPEADO:
 			if bloqueado:
 				if no_chao:
@@ -334,6 +348,17 @@ func move_resolvido(nome: String) -> Dictionary:
 	if _res_cache.has(nome):
 		return _res_cache[nome]
 	var cadeia: Array = [nome]
+	if nome.begins_with("pulando_") and nome != "pulando_frente" and nome != "pulando_tras":
+		# pulando_alto_frente -> pulando_alto -> pulando_frente -> pulando
+		var dir: String = ""
+		var base: String = nome
+		for d in ["_frente", "_tras"]:
+			if nome.ends_with(d):
+				dir = d
+				base = nome.trim_suffix(d)
+		cadeia.append(base)
+		cadeia.append("pulando" + dir)
+		cadeia.append("pulando")
 	match nome:
 		"defesa_alta":
 			cadeia.append("defesa_neutra")
@@ -1451,7 +1476,7 @@ func _estado_livre(dir: Vector2, apertados: Dictionary, atras: bool, cima: bool)
 				return
 		if pulos_arquivo and not no_chao and not rec and _pulo_espera <= 0:
 			var pulo: String = _escolher_pulo(cima)
-			if pulo != "" and not _travado_nome(["pulando", "pulando_frente", "pulando_tras"]):
+			if pulo != "" and not _travado_nome(["pulando", "pulando_frente", "pulando_tras", "pulando_alto", "pulando_alto_frente", "pulando_alto_tras", "pulando_sombra_baixo", "pulando_sombra_baixo_frente", "pulando_sombra_baixo_tras", "pulando_sombra_alto", "pulando_sombra_alto_frente", "pulando_sombra_alto_tras"]):
 				_iniciar_decolagem(dir, pulo)
 				return
 		if not no_chao and not rec and esquiva_trava == 0 and not _travado_nome(["backdash"]):

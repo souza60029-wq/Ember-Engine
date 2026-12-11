@@ -61,3 +61,6 @@ O recovery de correr também não segura o toque duplo (dá para correr de novo 
 
 ## 0.9.4
 Corrida: o toque duplo rápido funciona mesmo quando o andar/correr ainda está em startup/recovery. Backdash e demais regras inalteradas.
+
+## 0.10.0
+Pulos de sombra com sprites próprios (um conjunto de sprites por pulo); ver ADENDO_PULO_SOMBRA.md
