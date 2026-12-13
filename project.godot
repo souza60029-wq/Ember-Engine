@@ -3,7 +3,7 @@ config_version=5
 [application]
 
 config/name="Ember"
-config/version="0.10.0"
+config/version="0.11.0"
 config/icon="res://Icon.PNG"
 boot_splash/show_image=false
 boot_splash/image="res://ui/ember/preto.png"
@@ -11,6 +11,7 @@ boot_splash/bg_color=Color(0, 0, 0, 1)
 boot_splash/use_filter=false
 run/main_scene="res://engine/inicio/Abertura.tscn"
 config/features=PackedStringArray("4.2")
+config/quit_on_go_back=false
 
 [autoload]
 
@@ -36,7 +37,7 @@ pointing/emulate_touch_from_mouse=true
 
 [rendering]
 
-environment/defaults/default_clear_color=Color(0.07, 0.07, 0.1, 1)
+environment/defaults/default_clear_color=Color(0, 0, 0, 1)
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
 textures/vram_compression/import_etc2_astc=true

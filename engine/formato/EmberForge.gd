@@ -260,11 +260,12 @@ static func _pulos(v: Variant) -> Dictionary:
 	return r
 
 
-static func _lista_texto(v: Variant) -> Array:
+static func _lista_texto(v: Variant, limite: int = 0) -> Array:
 	var r: Array = []
 	if typeof(v) == TYPE_ARRAY:
 		for x in v:
-			r.append(str(x))
+			var texto: String = str(x)
+			r.append(texto.left(limite) if limite > 0 else texto)
 	return r
 
 
@@ -285,7 +286,8 @@ static func _config(v: Variant) -> Dictionary:
 	if typeof(c.get("queda", null)) == TYPE_DICTIONARY:
 		var q: Dictionary = c["queda"]
 		r["queda"] = {"caido": clampi(int(q.get("caido_ticks", 36)), 1, 600), "levantando": clampi(int(q.get("levantando_ticks", 18)), 1, 600),
-			"acertavel": clampi(int(q.get("acertavel_ticks", 90)), 0, 600), "parede": clampi(int(q.get("parede_ticks", 150)), 10, 900)}
+			"acertavel": clampi(int(q.get("acertavel_ticks", 90)), 0, 600), "parede": clampi(int(q.get("parede_ticks", 150)), 10, 900),
+			"parede_vel": clampi(int(q.get("parede_vel", 0)), 0, 3000), "parede_alt": clampi(int(q.get("parede_altura", 0)), 0, 800)}
 	if c.has("buffer_ticks"):
 		r["buffer"] = clampi(int(c["buffer_ticks"]), 0, 30)
 	return r
@@ -302,7 +304,7 @@ static func _movelist(v: Variant) -> Array:
 		r.append({"id": str(e.get("id", "")), "nome": str(e.get("nome", "")), "categoria": Formato.categoria(str(e.get("categoria", "normal")), e.has("custo_barra_pct")),
 			"categoria_nome": str(e.get("categoria_nome", "")), "dano": float(e.get("dano", 0.0)),
 			"grupo": bool(e.get("grupo", false)), "custo_pct": clampf(float(e.get("custo_barra_pct", 0.0)), 0.0, 100.0),
-			"botoes": _lista_texto(e.get("botoes", null)), "quick": _lista_texto(e.get("quick", null)),
+			"botoes": _lista_texto(e.get("botoes", null), 20), "quick": _lista_texto(e.get("quick", null), 20),
 			"variantes": _lista_cmd(e.get("variantes", null)), "cadeia": _lista_cmd(e.get("cadeia", null)),
 			"comando": Formato.normalizar_input(e.get("comando", {})), "comando_texto": str(e.get("comando_texto", "")),
 			"versao": str(e.get("versao", "unica")), "versao_fraca": str(e.get("versao_fraca", "")), "versao_forte": str(e.get("versao_forte", ""))})

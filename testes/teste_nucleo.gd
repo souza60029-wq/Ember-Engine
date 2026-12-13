@@ -7,6 +7,7 @@ const Caixa = preload("res://engine/nucleo/Caixa.gd")
 const Barra = preload("res://engine/nucleo/Barra.gd")
 const Personagem = preload("res://engine/nucleo/Personagem.gd")
 const Formato = preload("res://engine/formato/Formato.gd")
+const Nucleo = preload("res://engine/nucleo/Nucleo.gd")
 const Eventos = preload("res://engine/sons/Eventos.gd")
 const EmberForge = preload("res://engine/formato/EmberForge.gd")
 const Combate = preload("res://engine/nucleo/Combate.gd")
@@ -40,6 +41,7 @@ func _init() -> void:
 	_testar_update_treino()
 	_testar_recovery_curva_desloc()
 	_testar_audio_pins_geral()
+	_testar_ponte_rust()
 	print("Resultado: %d ok, %d falha(s)" % [passou, falhas])
 	quit(1 if falhas > 0 else 0)
 
@@ -664,7 +666,7 @@ func _testar_charge_e_config() -> void:
 	e.definir_golpes([chute])
 	e.resetar(300.0, true)
 	e.forge = cfg
-	e.escala_sprite = 2.0
+	e.escala_fisica = 2.0
 	e.atualizar(Vector2(-1, 0), _sem_botoes())
 	e.atualizar(Vector2.ZERO, _sem_botoes())
 	e.atualizar(Vector2(-1, 0), _sem_botoes())
@@ -721,7 +723,7 @@ func _testar_luta_camera_pushbox() -> void:
 	_checar("câmera: perto aproxima (zoom máximo)", absf(luta._zoom_alvo(100.0) - Combate.ZOOM_MAX) < 0.001)
 	_checar("câmera: longe volta para a tela cheia (zoom mínimo)", absf(luta._zoom_alvo(900.0) - Combate.ZOOM_MIN) < 0.001)
 	_checar("chão: pés a 28 px da borda de baixo", absf((540.0 - Combate.CHAO_Y) - 28.0) < 0.001)
-	_checar("câmera: pulo alto abre o zoom (mas nunca abaixo do mínimo)", luta._zoom_alvo(500.0, 250.0) < luta._zoom_alvo(500.0, 0.0) and luta._zoom_alvo(100.0, 250.0) >= Combate.ZOOM_MIN)
+	_checar("câmera: pulo alto abre o zoom (mas nunca abaixo do mínimo)", luta._zoom_alvo(500.0, 250.0) < luta._zoom_alvo(500.0, 0.0) and luta._zoom_alvo(500.0, 250.0) >= Combate.ZOOM_MIN)
 	luta.free()
 
 
@@ -927,3 +929,14 @@ func _testar_audio_pins_geral() -> void:
 	var pins := EmberForge._pins_curva([[0.0, 0.0, 0], [0.5, 1.0, 3], [0.25, 0.7, 2], [1.0, 0.0, 0]])
 	_checar("pins: só pontos com quadro, em ordem", pins.size() == 2 and pins[0]["i"] == 1 and pins[1]["i"] == 2 and float(pins[0]["t"]) < float(pins[1]["t"]))
 	_checar("pins: curva sem 3º valor = vazio", EmberForge._pins_curva([[0.0, 0.0], [1.0, 0.0]]).is_empty())
+
+
+func _testar_ponte_rust() -> void:
+	print("Ponte do núcleo (Rust, ou GDScript se não carregou)")
+	var curva: Array = [[0.0, 0.0], [0.3, 1.0], [1.0, 0.0]]
+	var ok: bool = true
+	for i in range(21):
+		var u: float = float(i) / 20.0
+		if absf(Nucleo.curva_valor(curva, u) - Formato.curva_valor(curva, u)) > 0.000001:
+			ok = false
+	_checar("núcleo (%s): curva igual à do GDScript" % Nucleo.versao(), ok)

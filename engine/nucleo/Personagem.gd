@@ -9,6 +9,7 @@ extends RefCounted
 const Barra = preload("res://engine/nucleo/Barra.gd")
 const Combate = preload("res://engine/nucleo/Combate.gd")
 const Formato = preload("res://engine/formato/Formato.gd")
+const Nucleo = preload("res://engine/nucleo/Nucleo.gd")
 
 enum Estado { PARADO, ANDANDO, PULANDO, DEFENDENDO, ATACANDO, GOLPEADO, CAIDO, LEVANTANDO, ESQUIVANDO, KO, DECOLANDO, PARRY, GUARDA_QUEBRADA }
 
@@ -2216,7 +2217,14 @@ func receber_acerto(g: Dictionary, dano: float) -> void:
 			duracao = _t_parede()
 			_ricochete = _tem_prop(g, "ricochete")
 			_wall_prox = 1.0 - clampf(absf((pd2 if dir > 0.0 else pe2) - pos.x) / Combate.ZONA_PAREDE, 0.0, 1.0)
-			_lancar_arco(alvo, ARREMESSO_FRAMES)
+			# Velocidade e altura do voo até a parede (Padrões da Forge); 0 = automático (comportamento antigo).
+			var qw: Dictionary = _cfg("queda")
+			var vel_w: float = float(qw.get("parede_vel", 0)) if not qw.is_empty() else 0.0
+			var alt_w: float = float(qw.get("parede_alt", 0)) if not qw.is_empty() else 0.0
+			var frames_w: int = ARREMESSO_FRAMES
+			if vel_w > 0.0:
+				frames_w = clampi(roundi(absf(alvo - pos.x) / (vel_w * DT)), 4, 180)
+			_lancar_arco(alvo, frames_w, alt_w if alt_w > 0.0 else -1.0)
 		elif blowoff:
 			_arremessar()
 		elif not hit.is_empty():
@@ -2360,7 +2368,7 @@ func _aplicar_fisica() -> void:
 		ar_tempo += 1
 		var u: float = clampf(float(ar_tempo) / float(_pulo_ticks), 0.0, 1.0)
 		pos.x += vel.x * DT
-		pos.y = CHAO_Y - _pulo_alt * maxf(Formato.curva_valor(_pulo_curva, u), 0.0)
+		pos.y = CHAO_Y - _pulo_alt * maxf(Nucleo.curva_valor(_pulo_curva, u), 0.0)
 		if u >= 1.0:
 			pos.y = CHAO_Y
 	elif no_chao:

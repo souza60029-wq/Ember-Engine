@@ -16,6 +16,7 @@ const FADE_ENTRADA := 0.35
 
 class BotaoVoltar extends Control:
 	signal pressionado
+	var _ultimo: int = -1000
 
 	func _ready() -> void:
 		# Mesmo tamanho do RESET (Luta.gd) e na mesma linha, no centro inferior da tela.
@@ -24,7 +25,8 @@ class BotaoVoltar extends Control:
 		mouse_filter = Control.MOUSE_FILTER_STOP
 
 	func _draw() -> void:
-		draw_rect(Rect2(Vector2.ZERO, size), Color(0.1, 0.1, 0.14, 0.9))
+		draw_rect(Rect2(Vector2.ZERO, size), Color(0.08, 0.05, 0.03, 0.92))
+		draw_rect(Rect2(Vector2.ZERO, size), Color(1.0, 0.42, 0.17), false, 2.0)
 		draw_string(ThemeDB.fallback_font, Vector2(0, 23), Textos.t("menu_luta"),
 			HORIZONTAL_ALIGNMENT_CENTER, size.x, 16, Color.WHITE)
 
@@ -37,6 +39,11 @@ class BotaoVoltar extends Control:
 			disparou = (event as InputEventScreenTouch).pressed
 		if disparou:
 			accept_event()
+			# O toque e o mouse emulado pelo toque chegam juntos: sem isto o menu do treino abria e fechava no mesmo toque.
+			var agora: int = Time.get_ticks_msec()
+			if agora - _ultimo < 250:
+				return
+			_ultimo = agora
 			pressionado.emit()
 
 
@@ -81,8 +88,16 @@ func _ready() -> void:
 
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_APPLICATION_FOCUS_IN or what == NOTIFICATION_APPLICATION_RESUMED:
-		_checar_recebidos.call_deferred()
+	# Ao sair do app (Arquivos, Home...) o áudio é silenciado; ao voltar, é reativado antes de qualquer outra coisa.
+	# Tentativa de evitar o congelamento na volta (suspeita: o iOS interrompe e retoma o áudio).
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_APPLICATION_PAUSED:
+		AudioServer.set_bus_mute(0, true)
+	elif what == NOTIFICATION_WM_GO_BACK_REQUEST:
+		_ao_voltar_android()
+	elif what == NOTIFICATION_APPLICATION_FOCUS_IN or what == NOTIFICATION_APPLICATION_RESUMED:
+		AudioServer.set_bus_mute(0, false)
+		# espera o iOS terminar de voltar antes de ler/importar arquivos
+		get_tree().create_timer(0.5, true, false, true).timeout.connect(_checar_recebidos)
 
 
 # Fila de .ember esperando confirmação: [{caminho, apagar}]. Um por vez, na tela ConfirmarImportar.
@@ -182,6 +197,19 @@ func _ao_apertar_menu() -> void:
 		if cena.alternar_menu_treino():
 			return
 	ir_para_menu()
+
+
+# Botão voltar do Android: na luta faz o mesmo que o botão MENU; em outras telas volta ao menu; no menu, sai.
+func _ao_voltar_android() -> void:
+	if _ocupado:
+		return
+	var cena: Node = get_tree().current_scene
+	if _botao != null and _botao.visible:
+		_ao_apertar_menu()
+	elif cena != null and cena.scene_file_path != CENA_MENU:
+		ir_para_menu()
+	else:
+		get_tree().quit()
 
 
 func ir_para_menu() -> void:

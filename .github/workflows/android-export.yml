@@ -77,6 +77,29 @@ jobs:
           pip install pillow
           python3 ferramentas/gif_para_frames.py ui
 
+      - name: Testar o núcleo em Rust
+        continue-on-error: true
+        run: cd rust/nucleo && cargo test
+
+      - name: Compilar o núcleo em Rust para Android (opcional)
+        id: rust
+        continue-on-error: true
+        run: |
+          rustup target add aarch64-linux-android
+          cargo install cargo-ndk --locked
+          export ANDROID_NDK_HOME="${ANDROID_NDK_HOME:-$ANDROID_NDK_LATEST_HOME}"
+          cd rust/gdext
+          cargo ndk -t arm64-v8a -o ../../bin_rust build --release
+          ls -la ../../bin_rust/arm64-v8a
+
+      - name: Ligar o núcleo em Rust no projeto
+        if: steps.rust.outcome == 'success'
+        run: |
+          mkdir -p bin
+          cp bin_rust/arm64-v8a/libember_gdext.so bin/libember_gdext.so
+          cp rust/ember.gdextension.modelo ember.gdextension
+          ./godot --headless --import || true
+
       - name: Exportar APK de debug
         env:
           GODOT_ANDROID_KEYSTORE_DEBUG_PATH: /home/runner/.android/debug.keystore

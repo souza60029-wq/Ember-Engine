@@ -64,3 +64,9 @@ Corrida: o toque duplo rápido funciona mesmo quando o andar/correr ainda está 
 
 ## 0.10.0
 Pulos de sombra com sprites próprios (um conjunto de sprites por pulo); ver ADENDO_PULO_SOMBRA.md
+
+## 0.10.1
+Botão MENU do treino: toque + mouse emulado não abrem e fecham o menu no mesmo toque.
+
+## 0.11.0
+Parede (Wall) com velocidade e altura; começo do núcleo em Rust; Android: seletor e botão voltar; preto AMOLED. Ver ADENDO_ANDROID_RUST_PAREDE.md
