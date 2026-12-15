@@ -310,14 +310,6 @@ static func _movelist(v: Variant) -> Array:
 	return r
 
 
-static func _lista_texto(v: Variant) -> Array:
-	var r: Array = []
-	if typeof(v) == TYPE_ARRAY:
-		for x in v:
-			r.append(str(x).left(20))
-	return r
-
-
 # Variações / passos de cadeia de um grupo da movelist: {id, nome, comando, comando_texto}.
 static func _lista_cmd(v: Variant) -> Array:
 	var r: Array = []
