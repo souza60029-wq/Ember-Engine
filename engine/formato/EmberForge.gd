@@ -260,12 +260,11 @@ static func _pulos(v: Variant) -> Dictionary:
 	return r
 
 
-static func _lista_texto(v: Variant, limite: int = 0) -> Array:
+static func _lista_texto(v: Variant) -> Array:
 	var r: Array = []
 	if typeof(v) == TYPE_ARRAY:
 		for x in v:
-			var texto: String = str(x)
-			r.append(texto.left(limite) if limite > 0 else texto)
+			r.append(str(x))
 	return r
 
 
@@ -304,10 +303,18 @@ static func _movelist(v: Variant) -> Array:
 		r.append({"id": str(e.get("id", "")), "nome": str(e.get("nome", "")), "categoria": Formato.categoria(str(e.get("categoria", "normal")), e.has("custo_barra_pct")),
 			"categoria_nome": str(e.get("categoria_nome", "")), "dano": float(e.get("dano", 0.0)),
 			"grupo": bool(e.get("grupo", false)), "custo_pct": clampf(float(e.get("custo_barra_pct", 0.0)), 0.0, 100.0),
-			"botoes": _lista_texto(e.get("botoes", null), 20), "quick": _lista_texto(e.get("quick", null), 20),
+			"botoes": _lista_texto(e.get("botoes", null)), "quick": _lista_texto(e.get("quick", null)),
 			"variantes": _lista_cmd(e.get("variantes", null)), "cadeia": _lista_cmd(e.get("cadeia", null)),
 			"comando": Formato.normalizar_input(e.get("comando", {})), "comando_texto": str(e.get("comando_texto", "")),
 			"versao": str(e.get("versao", "unica")), "versao_fraca": str(e.get("versao_fraca", "")), "versao_forte": str(e.get("versao_forte", ""))})
+	return r
+
+
+static func _lista_texto(v: Variant) -> Array:
+	var r: Array = []
+	if typeof(v) == TYPE_ARRAY:
+		for x in v:
+			r.append(str(x).left(20))
 	return r
 
 
@@ -612,6 +619,7 @@ static func _move(nome: String, m: Dictionary, arquivos: Dictionary, tamanhos: D
 	var cron: Array = []         # um índice de frame por tick
 	var sprites_ticks: Array = []
 	var sids: Array = []
+	var offsets: Array = []   # Vector2i por quadro: ajuste manual de centro (Forge: "Alinhar quadro"), já na convenção da engine
 	var mapa := {}               # índice do frame no arquivo -> índice nesta lista
 	var lista: Variant = m.get("frames", [])
 	if typeof(lista) == TYPE_ARRAY:
@@ -653,7 +661,14 @@ static func _move(nome: String, m: Dictionary, arquivos: Dictionary, tamanhos: D
 			var idx: int = frames.size()
 			mapa[int(fr.get("i", pos_fr))] = idx
 			sids.append(sid)
-			frames.append({"i": idx, "dy": 0, "sprite": arquivos[sid], "w": tam.x, "h": tam.y, "ticks": ticks, "fase": str(fr.get("fase", "")),
+			var of: Variant = fr.get("offset", null)
+			var off_x: int = 0
+			var off_y: int = 0
+			if typeof(of) == TYPE_DICTIONARY:
+				off_x = clampi(int((of as Dictionary).get("x", 0)), -2000, 2000)
+				off_y = clampi(int((of as Dictionary).get("y", 0)), -2000, 2000)
+			offsets.append(Vector2i(-off_x if espelha else off_x, off_y))
+			frames.append({"i": idx, "dy": 0, "dx": 0, "sprite": arquivos[sid], "w": tam.x, "h": tam.y, "ticks": ticks, "fase": str(fr.get("fase", "")),
 				"boxes": boxes, "magia": magia, "tags": tags, "proximo": _proximo(fr.get("proximo", null)),
 				"sons": _sons_frame(fr.get("sons", null), sons_arq)})
 			for k in range(ticks):
@@ -675,6 +690,22 @@ static func _move(nome: String, m: Dictionary, arquivos: Dictionary, tamanhos: D
 			_nivelar_pes(frames, sids, vazios, true)
 	elif NIVELA_PES.has(nome) or ((tipo_m == "Padrao" or tipo_m == "Golpes") and not no_ar):
 		_nivelar_pes(frames, sids, vazios)
+	# Ajuste de centro por quadro: move o sprite, as boxes e a magia juntos (como uma camada). Vem depois de
+	# nivelar os pés, que mexe no "dy" por conta própria.
+	for i in range(mini(frames.size(), offsets.size())):
+		var o: Vector2i = offsets[i]
+		if o == Vector2i.ZERO:
+			continue
+		var fq: Dictionary = frames[i]
+		fq["dx"] = o.x
+		fq["dy"] = int(fq["dy"]) + o.y
+		for tipo in (fq["boxes"] as Dictionary).keys():
+			for b in fq["boxes"][tipo]:
+				b[0] = int(b[0]) + o.x
+				b[1] = int(b[1]) + o.y
+		if typeof(fq["magia"]) == TYPE_DICTIONARY:
+			fq["magia"]["x"] = int(fq["magia"]["x"]) + o.x
+			fq["magia"]["y"] = int(fq["magia"]["y"]) + o.y
 	var nivel: String = str(m.get("nivel", "mid"))
 	if not ["mid", "low", "overhead"].has(nivel):
 		nivel = "mid"

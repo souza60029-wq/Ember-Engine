@@ -74,3 +74,6 @@ Parede (Wall) com velocidade e altura; começo do núcleo em Rust; Android: sele
 ## 0.11.2
 - Corrige: personagem do Forge sem nenhum golpe (ex.: só os movimentos básicos) não corria nem dava backdash. `_modo_arquivo` só ligava quando algum golpe tinha input; agora liga sempre que o personagem tem dados do Forge (`definir_forge`).
 - Backdash também vale durante o recovery de andar (como a corrida).
+
+## 0.12.0
+- Novo: `offset` {x,y} por quadro (ver ADENDO_ALINHAR_QUADRO.md). Move sprite, boxes e magia do quadro.

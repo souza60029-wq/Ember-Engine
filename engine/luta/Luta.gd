@@ -1195,12 +1195,13 @@ func _desenhar_personagem(p, base: Color, dados: Dictionary, pasta: String) -> v
 	var ocultar: bool = (typeof(mg) == TYPE_DICTIONARY and bool(mg["ocultar"])) or (not ma.is_empty() and bool(ma["ocultar"]))
 	if tex != null:
 		if not ocultar:
-			Sprites.desenhar(self, tex, p.pos + Vector2(0.0, float(qf.get("dy", 0)) * p.escala_sprite), visual_direita, cor_p, p.escala_sprite)
+			var frente_s: float = 1.0 if p.direita else -1.0
+			Sprites.desenhar(self, tex, p.pos + Vector2(float(qf.get("dx", 0)) * frente_s, float(qf.get("dy", 0))) * p.escala_sprite, visual_direita, cor_p, p.escala_sprite)
 		if not ma.is_empty() and str(ma["sprite"]) != "":
 			var tm_c: Texture2D = Sprites.textura(pasta + str(ma["sprite"]))
 			if tm_c != null:
 				var frente_c: float = 1.0 if p.direita else -1.0
-				Sprites.desenhar(self, tm_c, p.pos + Vector2(float(ma["x"]) * frente_c, float(ma["y"]) + float(qf.get("dy", 0))) * p.escala_sprite, visual_direita, cor_p, p.escala_sprite)
+				Sprites.desenhar(self, tm_c, p.pos + Vector2((float(ma["x"]) + float(qf.get("dx", 0))) * frente_c, float(ma["y"]) + float(qf.get("dy", 0))) * p.escala_sprite, visual_direita, cor_p, p.escala_sprite)
 		# magia ainda presa ao corpo (formato antigo, dentro do quadro): só até o frame em que ela se solta
 		var move: Dictionary = p.move_resolvido(p.nome_move()) if not qf.is_empty() else {}
 		var solta: int = int(move.get("solta", -1)) if not move.is_empty() else -1
