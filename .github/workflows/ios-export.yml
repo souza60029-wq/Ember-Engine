@@ -6,7 +6,7 @@ on:
 
 jobs:
   exportar_ios:
-    runs-on: macos-latest
+    runs-on: macos-15
     steps:
       - name: Baixar o codigo
         uses: actions/checkout@v4
