@@ -1,6 +1,8 @@
 name: Export iOS
 
-on: push
+on:
+  push:
+  workflow_dispatch:
 
 jobs:
   exportar_ios:
