@@ -70,3 +70,7 @@ Botão MENU do treino: toque + mouse emulado não abrem e fecham o menu no mesmo
 
 ## 0.11.0
 Parede (Wall) com velocidade e altura; começo do núcleo em Rust; Android: seletor e botão voltar; preto AMOLED. Ver ADENDO_ANDROID_RUST_PAREDE.md
+
+## 0.11.2
+- Corrige: personagem do Forge sem nenhum golpe (ex.: só os movimentos básicos) não corria nem dava backdash. `_modo_arquivo` só ligava quando algum golpe tinha input; agora liga sempre que o personagem tem dados do Forge (`definir_forge`).
+- Backdash também vale durante o recovery de andar (como a corrida).

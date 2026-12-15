@@ -248,6 +248,9 @@ func definir_golpes(lista: Array) -> void:
 
 func definir_forge(f: Dictionary, esc: float) -> void:
 	forge = f
+	# Personagem do Forge (.ember v2) sempre usa os comandos do arquivo (correr, backdash, pulo), mesmo sem nenhum golpe ainda.
+	if not f.is_empty():
+		_modo_arquivo = true
 	_res_cache = {}
 	escala = clampf(esc, ESCALA_MIN, ESCALA_MAX)
 	escala_sprite = escala
@@ -1480,10 +1483,13 @@ func _estado_livre(dir: Vector2, apertados: Dictionary, atras: bool, cima: bool)
 			if pulo != "" and not _travado_nome(["pulando", "pulando_frente", "pulando_tras", "pulando_alto", "pulando_alto_frente", "pulando_alto_tras", "pulando_sombra_baixo", "pulando_sombra_baixo_frente", "pulando_sombra_baixo_tras", "pulando_sombra_alto", "pulando_sombra_alto_frente", "pulando_sombra_alto_tras"]):
 				_iniciar_decolagem(dir, pulo)
 				return
-		if not no_chao and not rec and esquiva_trava == 0 and not _travado_nome(["backdash"]):
+		if not no_chao and (not rec or rec_andar) and esquiva_trava == 0 and not _travado_nome(["backdash"]):
 			var bd: Dictionary = _cfg("backdash")
 			# Backdash: 4, solta, 4 dentro da janela (config). Sem config, usa o input [4,4] do move.
 			if (_toque_duplo(4, int(bd["janela"])) if not bd.is_empty() else _entrada_mov("backdash", [4, 4])):
+				if rec_andar:
+					_manter = ""
+					_anim_nome = ""
 				_iniciar_esquiva(Vector2(-1.0 if direita else 1.0, 0.0), true)
 				return
 		if not no_chao and not _correndo and (not rec or rec_andar) and not trv:
