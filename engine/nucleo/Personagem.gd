@@ -722,6 +722,9 @@ func _condicoes_ok(g: Dictionary) -> bool:
 			"no_chao":
 				if no_chao:
 					return false
+			"em_pe":
+				if no_chao or agachado:
+					return false
 			"agachado":
 				if not agachado:
 					return false
@@ -729,6 +732,18 @@ func _condicoes_ok(g: Dictionary) -> bool:
 				if not _depois_de_ok(c):
 					return false
 	return true
+
+
+# Quanto o golpe exige da situação do personagem: serve de desempate entre golpes com o mesmo comando.
+func _peso_condicoes(g: Dictionary) -> int:
+	var p: int = 0
+	for c in g.get("condicoes", []):
+		match str(c["k"]):
+			"no_ar", "em_pe", "agachado":
+				p += 2
+			"no_chao":
+				p += 1
+	return mini(p, 7)
 
 
 func _eh_golpe(g: Dictionary, nome: String) -> bool:
@@ -971,7 +986,8 @@ func _escolher_golpe_arquivo(apertados: Dictionary, encadeando: bool = false) ->
 			continue
 		if _travado_golpe(d, rapido):
 			continue   # trava de movimento: só Quick e os golpes de "quebra" interrompem
-		var peso: int = n * 2 + (1 if n > 0 else 0)
+		# Mesmo comando: vence o golpe que exige mais da situação (agachado/de pé/no ar) em vez do primeiro da lista.
+		var peso: int = (n * 2 + (1 if n > 0 else 0)) * 8 + _peso_condicoes(d)
 		if peso > melhor_peso:
 			melhor_peso = peso
 			melhor = {"g": d, "quick": rapido}
@@ -1347,6 +1363,7 @@ func resetar(x: float, olhando_direita: bool) -> void:
 	_pulo_pins = []
 	_pouso_t = 0
 	_dy_acum = 0.0
+	_hist.clear()   # os dois históricos andam juntos: limpar só um deixava direções antigas casando golpes novos
 	_hist_bt.clear()
 	_bt_antes = {}
 	_anim_nome = ""

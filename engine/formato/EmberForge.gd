@@ -264,7 +264,7 @@ static func _lista_texto(v: Variant) -> Array:
 	var r: Array = []
 	if typeof(v) == TYPE_ARRAY:
 		for x in v:
-			r.append(str(x))
+			r.append(str(x).left(20))
 	return r
 
 
@@ -308,6 +308,8 @@ static func _movelist(v: Variant) -> Array:
 			"comando": Formato.normalizar_input(e.get("comando", {})), "comando_texto": str(e.get("comando_texto", "")),
 			"versao": str(e.get("versao", "unica")), "versao_fraca": str(e.get("versao_fraca", "")), "versao_forte": str(e.get("versao_forte", ""))})
 	return r
+
+
 
 
 # Variações / passos de cadeia de um grupo da movelist: {id, nome, comando, comando_texto}.
@@ -705,7 +707,7 @@ static func _move(nome: String, m: Dictionary, arquivos: Dictionary, tamanhos: D
 	var lista_conds: Variant = m.get("condicoes", [])
 	if typeof(lista_conds) == TYPE_ARRAY:
 		for c in lista_conds:
-			if typeof(c) == TYPE_DICTIONARY and ["no_ar", "no_chao", "agachado", "depois_de", "depois_de_acertar"].has(str(c.get("k", ""))):
+			if typeof(c) == TYPE_DICTIONARY and ["no_ar", "no_chao", "em_pe", "agachado", "depois_de", "depois_de_acertar"].has(str(c.get("k", ""))):
 				conds.append({"k": str(c["k"]), "golpe": str(c.get("golpe", "")), "de": maxi(int(c.get("de", 0)), 0),
 					"ate": int(c.get("ate", -1)), "apos_ticks": maxi(int(c.get("apos_ticks", 0)), 0)})
 	var der: Dictionary = {"startup": 0, "active": 0, "recovery": 0}

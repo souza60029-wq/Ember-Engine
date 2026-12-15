@@ -712,6 +712,8 @@ func _unhandled_input(ev: InputEvent) -> void:
 	var sd := ev as InputEventScreenDrag
 	if _modo_treino and treino.aberto:
 		var clique := ev as InputEventMouseButton
+		if st != null and not st.pressed:
+			toques.erase(st.index)   # soltar com o menu aberto também conta, senão o botão fica "preso"
 		if st != null and st.pressed:
 			treino.toque(self, st.position)
 		elif clique != null and clique.pressed and clique.button_index == MOUSE_BUTTON_LEFT:
@@ -882,6 +884,14 @@ func _reiniciar_luta() -> void:
 	p2.oponente = p1
 	mask1 = _mascara_vazia()
 	mask2 = _mascara_vazia()
+	# Reiniciar/começar: botão que já está apertado (controle) fica mascarado até soltar, e toques antigos somem.
+	toques.clear()
+	if has_node("/root/Config"):
+		var seg1: Dictionary = _entrada_pad(0, 1)
+		var seg2: Dictionary = _entrada_pad(1, 2)
+		for k in TECLAS:
+			mask1[k] = bool(seg1.get(k, false))
+			mask2[k] = bool(seg2.get(k, false))
 	ko_t = 0
 	projeteis.clear()
 	rastros.clear()
