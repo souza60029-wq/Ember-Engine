@@ -1,5 +1,5 @@
 {
- "versao": "0.11.2",
+ "versao": "0.12.0",
  "repositorio": "souza60029-wq/Ember-Engine",
  "branch": "main",
  "notas": [
@@ -17,7 +17,7 @@
   "engine/editor/EditorBlocos.gd": "ea335f4499b83e528ebaeae6c96c176777222a90d31be65fb3abd9392637f079",
   "engine/editor/EditorPersonagem.gd": "3fa843130325030dcc8e680c8f468bdcf5137f4f24ca6cf89338e2330ff1343c",
   "engine/exportar/TelaExportar.gd": "a61ea9c64f4ba0d7b61999af040e77cb48121110343f6ef84d3434d346d6f4b3",
-  "engine/formato/EmberForge.gd": "1d2893716bea19f48c1d3c247fd176dc627ba7fcc56c0bcb67f4efd048c979c6",
+  "engine/formato/EmberForge.gd": "fd23add408d64d67b76eba2313b6f6db4a51f04c645d0d9aef0033e82598c676",
   "engine/formato/Formato.gd": "f10dda107836621987f5d84457c7ecde17748bf80800d158fba7899fabe15a79",
   "engine/formato/Medidas.gd": "08ea2d6f9fe212b94d8fc4e91f7d64548a036a9db20d42dc90e1fe13105fd922",
   "engine/formato/Pacote.gd": "9763469eede557e0da41e27dc31df7614ec5480ae07ad32dc704f2e8f0011530",
@@ -25,7 +25,7 @@
   "engine/importar/ConfirmarImportar.gd": "a3d27628b4d00d406e07b976d087c4196080f72c7a2ce415b35c5160f4bd5a6c",
   "engine/inicio/Abertura.gd": "0d16b80dec0967ec865bf8aa026a1b3e5a69a07784fcf5a7d63f458acab3efc1",
   "engine/inicio/Titulo.gd": "61db3ed13f7b82047bd4b1ce0f51773a906581f95410c53f42be05b68fbe858e",
-  "engine/luta/Luta.gd": "88494cc8bf3a9f786b3186dd9dc8e1f9b4de1f2cec876dd9d630b172f5d76915",
+  "engine/luta/Luta.gd": "d6d20cce44223deae8a34f90ffe896a600af084ec181796e198d4b5e3450cf7d",
   "engine/luta/MenuTreino.gd": "d52c76c5cfd27f57d86df85f16d2a7f53e9ed9c3f4ea3395d390d40298e82d26",
   "engine/menu/Menu.gd": "bb0da84b037b03289a7cd0474cac36eeea4b2d9f73413b8f8a87f743b2453370",
   "engine/navegacao/Navegacao.gd": "2d97e857820958dec559bb3ae2bdd14379f2da7ed689a13f12877d0085010b20",
