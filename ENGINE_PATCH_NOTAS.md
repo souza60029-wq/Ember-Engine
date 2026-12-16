@@ -77,3 +77,11 @@ Parede (Wall) com velocidade e altura; começo do núcleo em Rust; Android: sele
 
 ## 0.12.0
 - Novo: `offset` {x,y} por quadro (ver ADENDO_ALINHAR_QUADRO.md). Move sprite, boxes e magia do quadro.
+
+## 0.12.1
+- Treino: soltar o dedo com o menu aberto agora é registrado (o botão ficava "preso" e disparava Soco Fraco/Blow ao reiniciar). Reiniciar limpa os toques e mascara botões do controle já apertados.
+- `resetar` agora limpa também o histórico de direções (`_hist`), que ficava dessincronizado do de botões.
+- Nova condição de golpe `em_pe` (no solo e não agachado). Desempate entre golpes com o mesmo comando: vence o que exige mais da situação (`_peso_condicoes`), em vez do primeiro da lista.
+
+## 0.12.2
+- Corrige o "intervalo entre saltos": ao pousar a engine apagava o tipo do pulo antes de ler o intervalo, que ficava sempre 0. Agora o intervalo do pulo que acabou vale (também após golpe aéreo), e o caminho de pulo sem comandos de golpe também respeita a espera.

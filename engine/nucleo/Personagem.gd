@@ -424,13 +424,20 @@ func _n_ar(m: Dictionary) -> int:
 	return cron.size()
 
 
+# Intervalo mínimo (ticks) entre saltos do pulo atual, conforme a Forge.
+func _intervalo_do_pulo() -> int:
+	if forge.is_empty():
+		return 0
+	var dp: Dictionary = (forge.get("pulos", {}) as Dictionary).get(_pulo_atual, {})
+	return int(dp.get("intervalo", 0))
+
+
 # Começa o recovery de aterrissagem (quadros "recovery" do move do pulo), se houver.
 func _iniciar_pouso() -> void:
 	_pouso_t = 0
 	if forge.is_empty():
 		return
-	var dp: Dictionary = (forge.get("pulos", {}) as Dictionary).get(_pulo_atual, {})
-	_pulo_espera = int(dp.get("intervalo", 0))   # intervalo mínimo entre saltos (config da Forge)
+	_pulo_espera = _intervalo_do_pulo()   # intervalo mínimo entre saltos (config da Forge)
 	var nm: String = nome_move()
 	var m: Dictionary = move_resolvido(nm)
 	# Pulo com trechos (movimento dinâmico): o recovery da aterrissagem é tocado pelo cursor (_manter), não por aqui.
@@ -1358,6 +1365,7 @@ func resetar(x: float, olhando_direita: bool) -> void:
 	flatline = false
 	_grav = GRAVIDADE
 	_pulo_atual = ""
+	_pulo_espera = 0
 	_pulo_ticks = 0
 	_pulo_curva = []
 	_pulo_pins = []
@@ -1544,7 +1552,7 @@ func _estado_livre(dir: Vector2, apertados: Dictionary, atras: bool, cima: bool)
 		estado = Estado.DEFENDENDO if atras else Estado.PARADO
 		vel.x = 0.0
 		return
-	if cima and (not pulos_arquivo or not _modo_arquivo):
+	if cima and _pulo_espera <= 0 and (not pulos_arquivo or not _modo_arquivo):
 		# Sem comandos de golpe no arquivo, os pulos do arquivo também valem (mesma regra do analógico).
 		_iniciar_decolagem(dir, _escolher_pulo(cima) if pulos_arquivo else "")
 		return
@@ -2411,7 +2419,6 @@ func _aplicar_fisica() -> void:
 			no_chao = false
 			vel.y = 0.0
 			_grav = GRAVIDADE
-			_pulo_atual = ""
 			_pulo_ticks = 0
 			_pulo_curva = []
 			_pulo_pins = []
@@ -2426,6 +2433,9 @@ func _aplicar_fisica() -> void:
 			if estado == Estado.PULANDO:
 				_iniciar_pouso()
 				estado = Estado.PARADO
+			elif estado == Estado.ATACANDO:
+				_pulo_espera = _intervalo_do_pulo()   # golpe aéreo também conta: pousou, espera o intervalo
+			_pulo_atual = ""   # só depois do pouso: ele precisa saber qual pulo acabou (intervalo e recovery)
 	pos.x = clampf(pos.x, maxf(parede_esq, LIMITE_ESQ), minf(parede_dir, LIMITE_DIR))
 
 
