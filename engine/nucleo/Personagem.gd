@@ -135,6 +135,8 @@ var _pulo_curva: Array = []   # curva da Forge para a altura do pulo (vazio = pa
 var _pulo_alt: float = 0.0
 var _pulo_pins: Array = []            # sprites fixados nos pontos da curva: [{t, i}] (quadro i a partir do instante t)
 var _pouso_t: int = 0                # ticks de recovery de aterrissagem que faltam (quadros "recovery" no fim do pulo)
+var _tentou: Dictionary = {}           # golpes de "chance única" já tentados: chave -> estava no ar quando tentou
+var _ar_anim: Dictionary = {}          # animação do pulo guardada quando um golpe aéreo começa (volta de onde parou, não do quadro 0)
 var _pulo_espera: int = 0              # ticks que faltam para poder pular de novo (intervalo entre saltos)
 var _manter_t: int = 0
 var _pouso_move: String = ""         # move do pulo que está tocando o recovery
@@ -961,6 +963,35 @@ func _passos_anteriores(seq: Array, ts: int, janela: int) -> bool:
 	return true
 
 
+# Chance única: devolve a tentativa quando a situação do golpe acaba. Com condição de postura (no ar, de pé,
+# agachado, no solo) vale enquanto ela valer; sem ela, renova ao trocar entre chão e ar.
+func _renovar_tentativas() -> void:
+	if _tentou.is_empty():
+		return
+	for g in golpes:
+		var k: String = _chave_golpe(g)
+		if not _tentou.has(k):
+			continue
+		var tem_estado: bool = false
+		var ok: bool = true
+		for c in g.get("condicoes", []):
+			match str(c["k"]):
+				"no_ar":
+					tem_estado = true
+					ok = ok and no_chao
+				"no_chao":
+					tem_estado = true
+					ok = ok and not no_chao
+				"em_pe":
+					tem_estado = true
+					ok = ok and not no_chao and not agachado
+				"agachado":
+					tem_estado = true
+					ok = ok and agachado
+		if (tem_estado and not ok) or (not tem_estado and bool(_tentou[k]) != no_chao):
+			_tentou.erase(k)
+
+
 func _tem_condicao_depois(g: Dictionary) -> bool:
 	for c in g.get("condicoes", []):
 		if str(c["k"]) == "depois_de" or str(c["k"]) == "depois_de_acertar":
@@ -983,6 +1014,8 @@ func _escolher_golpe_arquivo(apertados: Dictionary, encadeando: bool = false) ->
 		if encadeando and _eh_golpe(golpe_atual, str(d.get("forge_move", ""))):
 			continue
 		var chave: String = _chave_golpe(d)
+		if bool(d.get("uma_tentativa", false)) and _tentou.has(chave):
+			continue   # chance única: já tentou nesta situação
 		var n: int = _casa_input(inp, "", chave)
 		var rapido: bool = false
 		var q: Dictionary = d["quick"]
@@ -1366,6 +1399,8 @@ func resetar(x: float, olhando_direita: bool) -> void:
 	_grav = GRAVIDADE
 	_pulo_atual = ""
 	_pulo_espera = 0
+	_tentou = {}
+	_ar_anim = {}
 	_pulo_ticks = 0
 	_pulo_curva = []
 	_pulo_pins = []
@@ -1434,6 +1469,7 @@ func atualizar(dir: Vector2, apertados: Dictionary) -> void:
 	var dig: int = int(_hist[_hist.size() - 1])
 	_disparo_ago = mini(_disparo_ago + 1, 999)
 	_atualizar_cargas(dig)
+	_renovar_tentativas()
 	if estado in [Estado.PARADO, Estado.ANDANDO, Estado.DEFENDENDO]:
 		# Com .ember v2 a direção que agacha vem do input de "agachado" (padrão: 2).
 		var agacha: bool = _casa_dir(dig, _dir_mov("agachado", 2)) if _modo_arquivo else baixo
@@ -1607,6 +1643,8 @@ func _escolher_golpe(apertados: Dictionary) -> Dictionary:
 
 
 func _executar(g: Dictionary, encadeado: bool = false) -> void:
+	if bool(g.get("uma_tentativa", false)):
+		_tentou[_chave_golpe(g)] = no_chao
 	_prox_reset()
 	if not encadeado:
 		_cadeia = 0
@@ -1629,6 +1667,9 @@ func _executar(g: Dictionary, encadeado: bool = false) -> void:
 			_custo_pend = {"golpe": str(g.get("forge_move", "")), "valor": custo}   # cobrado só se acertar
 		else:
 			barra.gastar(custo)
+	_ar_anim = {}
+	if no_chao and estado == Estado.PULANDO and not forge.is_empty():
+		_ar_anim = {"nome": _anim_nome, "t": _anim_t, "i": _cur_i, "ct": _cur_t, "est": _cur_est.duplicate(true), "fim": _cur_fim, "forcar": _cur_forcar}
 	golpe_atual = g.duplicate(true)
 	eventos.append({"tipo": "golpe", "golpe": golpe_atual})
 	golpe_acertou = false
@@ -1897,6 +1938,21 @@ func _tentar_encadear(apertados: Dictionary) -> void:
 
 
 # Fim do golpe: bloco "Quando o golpe terminar" (subir ou ir para outro golpe).
+# Voltou ao pulo depois de um golpe aéreo: a animação do pulo continua de onde estava (sem passar pela pose de saída).
+func _retomar_anim_do_pulo() -> void:
+	var a: Dictionary = _ar_anim
+	_ar_anim = {}
+	if a.is_empty() or estado != Estado.PULANDO or str(a["nome"]) == "" or nome_move() != str(a["nome"]):
+		return
+	_anim_nome = str(a["nome"])
+	_anim_t = int(a["t"])
+	_cur_i = int(a["i"])
+	_cur_t = int(a["ct"])
+	_cur_est = a["est"]
+	_cur_fim = bool(a["fim"])
+	_cur_forcar = bool(a["forcar"])
+
+
 func _fim_do_golpe() -> void:
 	var g: Dictionary = golpe_atual
 	if not g.is_empty():
@@ -1908,6 +1964,7 @@ func _fim_do_golpe() -> void:
 	_mov_frames = 0
 	_limpar_deslocamento()
 	estado = Estado.PULANDO if no_chao else Estado.PARADO
+	_retomar_anim_do_pulo()
 	var b: Dictionary = _bloco_do_tipo(g, "ao_fim")
 	if b.is_empty():
 		return
@@ -1927,6 +1984,7 @@ func _fim_do_golpe() -> void:
 # (ainda segurado = alto; já solto = baixo) e sai com a direção escolhida no início.
 func _iniciar_decolagem(dir: Vector2, pulo: String = "") -> void:
 	_pulo_atual = pulo
+	_ar_anim = {}
 	_anim_nome = ""      # a animação do pulo sempre recomeça do primeiro quadro
 	_manter = ""
 	_pouso_t = 0

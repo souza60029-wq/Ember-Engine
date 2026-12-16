@@ -164,6 +164,7 @@ static func importar_texto(texto: String, pasta: String) -> Dictionary:
 		# Barra de especial: a Forge manda % da barra (100 = cheia); a engine guarda na escala antiga (x5).
 		g["custo"] = int(round(float(mv["custo_pct"]) / 0.2))
 		g["custo_so_acerto"] = bool(mv["custo_so_acerto"])
+		g["uma_tentativa"] = bool(mv["uma_tentativa"])
 		g["barra_enche"] = bool(mv["barra_enche"])
 		g["vida_max"] = float(mv["vida_max"])
 		g["zoom"] = mv["zoom"]
@@ -264,7 +265,7 @@ static func _lista_texto(v: Variant) -> Array:
 	var r: Array = []
 	if typeof(v) == TYPE_ARRAY:
 		for x in v:
-			r.append(str(x).left(20))
+			r.append(str(x))
 	return r
 
 
@@ -289,6 +290,8 @@ static func _config(v: Variant) -> Dictionary:
 			"parede_vel": clampi(int(q.get("parede_vel", 0)), 0, 3000), "parede_alt": clampi(int(q.get("parede_altura", 0)), 0, 800)}
 	if c.has("buffer_ticks"):
 		r["buffer"] = clampi(int(c["buffer_ticks"]), 0, 30)
+	if typeof(c.get("barra", null)) == TYPE_DICTIONARY:
+		r["barra"] = {"ganho_fixo": clampf(float(c["barra"].get("ganho_fixo_pct", 0.0)), 0.0, 100.0)}
 	return r
 
 
@@ -308,8 +311,6 @@ static func _movelist(v: Variant) -> Array:
 			"comando": Formato.normalizar_input(e.get("comando", {})), "comando_texto": str(e.get("comando_texto", "")),
 			"versao": str(e.get("versao", "unica")), "versao_fraca": str(e.get("versao_fraca", "")), "versao_forte": str(e.get("versao_forte", ""))})
 	return r
-
-
 
 
 # Variações / passos de cadeia de um grupo da movelist: {id, nome, comando, comando_texto}.
@@ -760,6 +761,7 @@ static func _move(nome: String, m: Dictionary, arquivos: Dictionary, tamanhos: D
 		"cadeia_do_grupo": bool(m.get("cadeia_do_grupo", false)),
 		"custo_pct": clampf(float(m.get("custo_barra_pct", 0.0)), 0.0, 100.0),
 		"custo_so_acerto": bool(m.get("gasta_so_ao_acertar", false)),
+		"uma_tentativa": bool(m.get("uma_tentativa", false)),
 		"barra_enche": bool(m.get("barra_enche", false)),
 		"vida_max": clampf(float(m.get("vida_max_pct", 100.0)), 1.0, 100.0),
 		"zoom": _zoom(m.get("zoom", null), mapa),

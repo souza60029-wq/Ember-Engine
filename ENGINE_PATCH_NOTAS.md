@@ -85,3 +85,8 @@ Parede (Wall) com velocidade e altura; começo do núcleo em Rust; Android: sele
 
 ## 0.12.2
 - Corrige o "intervalo entre saltos": ao pousar a engine apagava o tipo do pulo antes de ler o intervalo, que ficava sempre 0. Agora o intervalo do pulo que acabou vale (também após golpe aéreo), e o caminho de pulo sem comandos de golpe também respeita a espera.
+
+## 0.12.3
+- Golpe aéreo que termina: o pulo retoma a animação de onde parou (antes recomeçava do quadro 0, a pose de saída, que parecia "parado", e só depois seguia a queda).
+- "Chance única" (`uma_tentativa` no move): o golpe só pode ser tentado uma vez enquanto a condição dele valer (no ar, agachado, de pé, no solo). Sem condição de postura, renova ao trocar entre chão e ar.
+- Padrões da Forge: `config.barra.ganho_fixo_pct` (padrão 5). Todo golpe que acerta enche essa % da barra, exceto os que já têm barra_enche.

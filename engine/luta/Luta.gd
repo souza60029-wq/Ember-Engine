@@ -958,6 +958,10 @@ func _aplicar_acerto(atk, dfn, g: Dictionary, res: String) -> void:
 	atk.janela_combo = Personagem.JANELA_COMBO
 	if str(g["carga"]) != "" and float(g["energia_ganha"]) > 0.0:
 		atk.barra.ganhar(float(g["energia_ganha"]) * Barra.ESCALA_LEGADO)
+	# Valor fixo dos Padrões da Forge: todo golpe que acerta enche a mesma % da barra (golpes que já enchem por conta própria ficam de fora).
+	var fixo: float = float(atk._cfg("barra").get("ganho_fixo", 0.0))
+	if fixo > 0.0 and not bool(g.get("barra_enche", false)):
+		atk.barra.encher(fixo)
 
 # Combo para de contar quando a janela do último acerto acaba.
 func _expirar_combos() -> void:
