@@ -1,5 +1,5 @@
 {
- "versao": "0.12.1",
+ "versao": "0.12.2",
  "repositorio": "souza60029-wq/Ember-Engine",
  "branch": "main",
  "notas": [
@@ -35,7 +35,7 @@
   "engine/nucleo/Fonte.gd": "b0f40cb5bb1419df66e27a52b856ea4949df8f6329a619d9340b4b1f739917d9",
   "engine/nucleo/Glifos.gd": "a11be6fbdc4d75b9cd25be2e02441f7345778d0db845cbb32f23578b11cfa39c",
   "engine/nucleo/Nucleo.gd": "e8b77b70992aadd2d13dc31a3cdbcc1a85746bdeda1ddebeec5dd498d67e83bd",
-  "engine/nucleo/Personagem.gd": "9eebd2d87a4b53b2fc3c30bb98ee68df1d52a03fccd152609386e2fca7485d42",
+  "engine/nucleo/Personagem.gd": "c72549a23d47f37f9c5e2b2d672d35cb4ee7416bcb96e641626d0b04c855dadc",
   "engine/nucleo/Seletor.gd": "dee99e45a2f0625d2d7e71eae13cdd9b10491e25f0ed3214bfef77758e586848",
   "engine/nucleo/Sprites.gd": "eb957945341e7e828518e40347678fb490b6f5f2b77df77f636053448764be87",
   "engine/selecao/Selecao.gd": "f421d613c069fcd7ccce19c6af71bdae5eec5a36facbe36eae4b264d2e829833",
