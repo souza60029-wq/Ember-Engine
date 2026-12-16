@@ -3,7 +3,7 @@
  "repositorio": "souza60029-wq/Ember-Engine",
  "branch": "main",
  "notas": [
-  "Personagem sem golpes agora corre e da backdash (modo arquivo vale para todo .ember v2)"
+  "Intervalo entre saltos agora funciona"
  ],
  "arquivos": {
   "engine/atualizacao/Atualizador.gd": "c4a33a8b355fea039635a86a5d598f1c0d44d68bac3e059e89721fa484f5e616",
