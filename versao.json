@@ -17,7 +17,7 @@
   "engine/editor/EditorBlocos.gd": "ea335f4499b83e528ebaeae6c96c176777222a90d31be65fb3abd9392637f079",
   "engine/editor/EditorPersonagem.gd": "3fa843130325030dcc8e680c8f468bdcf5137f4f24ca6cf89338e2330ff1343c",
   "engine/exportar/TelaExportar.gd": "a61ea9c64f4ba0d7b61999af040e77cb48121110343f6ef84d3434d346d6f4b3",
-  "engine/formato/EmberForge.gd": "cbb490aa7be9de5826ad4cf967837772aecda42fec49d114da4d9b0b2914a618",
+  "engine/formato/EmberForge.gd": "0087beecc9be64669823cee09ff4a409e9ee2b71e15844e4090e7505e5b4db1c",
   "engine/formato/Formato.gd": "3df7760eaa69744f5c6b91262a416bd0f984dde0e3106eb36ac89d6fe451deee",
   "engine/formato/Medidas.gd": "08ea2d6f9fe212b94d8fc4e91f7d64548a036a9db20d42dc90e1fe13105fd922",
   "engine/formato/Pacote.gd": "9763469eede557e0da41e27dc31df7614ec5480ae07ad32dc704f2e8f0011530",
