@@ -28,7 +28,7 @@
   "engine/luta/Cpu.gd": "6556d1aefd7c41b3ccd01502d27592a00fd7290aac26ecda46c16ae67fe69d5b",
   "engine/luta/Luta.gd": "1e3ce6eaba5680c236cbbff9033bf98d69eaaee14a32cdd3c59654dbd27171b0",
   "engine/luta/MenuTreino.gd": "19b8ffd1512c5dd8db08a6d6ed93f29ce423486a71d4349b1d73d175c0515c43",
-  "engine/menu/Menu.gd": "635561b39c6e5348f19ce2a5c136a7ff6edd23a46c944ae0d1bb9cd99f4dc038",
+  "engine/menu/Menu.gd": "bb0da84b037b03289a7cd0474cac36eeea4b2d9f73413b8f8a87f743b2453370",
   "engine/navegacao/Navegacao.gd": "2d97e857820958dec559bb3ae2bdd14379f2da7ed689a13f12877d0085010b20",
   "engine/nucleo/Barra.gd": "e46ba5772a1c667af0dc1b6f86c0125c606f9c924dc4bdafe89c2303e9268ab3",
   "engine/nucleo/Caixa.gd": "df7210d16f6766e2ae295f81deff67f56fd66ad6055603c6f50ccd98328e84ba",
