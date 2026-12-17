@@ -90,3 +90,15 @@ Parede (Wall) com velocidade e altura; começo do núcleo em Rust; Android: sele
 - Golpe aéreo que termina: o pulo retoma a animação de onde parou (antes recomeçava do quadro 0, a pose de saída, que parecia "parado", e só depois seguia a queda).
 - "Chance única" (`uma_tentativa` no move): o golpe só pode ser tentado uma vez enquanto a condição dele valer (no ar, agachado, de pé, no solo). Sem condição de postura, renova ao trocar entre chão e ar.
 - Padrões da Forge: `config.barra.ganho_fixo_pct` (padrão 5). Todo golpe que acerta enche essa % da barra, exceto os que já têm barra_enche.
+
+## 0.12.4
+- Corrige "Chance única" e outros extras da Forge que nunca chegavam ao golpe: `normalizar_golpe` descartava `uma_tentativa`, `custo_so_acerto`, `barra_enche`, `vida_max`, `grupo` e `zoom`. Agora são preservados. Atenção: `custo_so_acerto`, `barra_enche`, `vida_max` e `zoom` passam a valer de fato (antes eram ignorados).
+
+## 0.13.0
+- Pushbox sem teleporte: as bordas laterais do corpo andam no máximo `Combate.PUSH_VEL` (3 px/tick) até a caixa do quadro, em vez de pular de uma vez.
+- Empurrão entre os corpos decide quem está de cada lado pela posição dos personagens (antes pelo centro das caixas, que muda por quadro e podia inverter o empurrão = atravessar).
+- Pushbox e proxguard não acompanham o "Alinhar quadro" (são caixas do corpo, não do desenho).
+
+## 0.14.0
+- CPU do jogador 2, níveis 1 a 5 (`engine/luta/Cpu.gd`). Treino: opção "CPU controla o P2" no menu de pausa, começa **desligada**. Arcade, clássico e história: ligada, no nível de Configurações > Jogo > Nível da CPU (padrão 3, salvo em config). Versus e coop continuam com o 2º jogador humano.
+- A CPU aperta botões e comandos de direção dos golpes do próprio personagem (sem custo de barra, sem condições, sem charge). Aprende o estilo do jogador 1 (pulos, golpes baixos/altos, esquivas, defesas, distância) em user://cpu_perfil.json; o nível define quanto usa o aprendizado.

@@ -91,6 +91,7 @@ func _linhas() -> Array:
 	match _cat:
 		0:
 			r.append({"id": "idioma", "tipo": "escolha", "rotulo": _t("opt_idioma"), "valor": _t("idioma_" + str(cfg.idioma))})
+			r.append({"id": "cpu_nivel", "tipo": "escolha", "rotulo": _t("opt_cpu_nivel"), "valor": "%d  (1 %s · 5 %s)" % [int(cfg.cpu_nivel), _t("cpu_facil"), _t("cpu_dificil")]})
 		1:
 			r.append({"id": "rotacao", "tipo": "escolha", "rotulo": _t("opt_rotacao"), "valor": _t("rot_" + str(cfg.rotacao))})
 			r.append({"id": "hud", "tipo": "escolha", "rotulo": _t("opt_hud"), "valor": _t("hud_" + str(cfg.hud_modo))})
@@ -154,6 +155,9 @@ func _mudar(d: int, dev: int) -> void:
 	match id:
 		"idioma":
 			cfg.definir_idioma(_ciclo(cfg.IDIOMAS, str(cfg.idioma), d))
+		"cpu_nivel":
+			var novo: int = int(cfg.cpu_nivel) + (1 if d >= 0 else -1)
+			cfg.definir_cpu_nivel(1 if novo > 5 else (5 if novo < 1 else novo))
 		"debug":
 			cfg.definir_debug(not bool(cfg.debug_hitboxes))
 		"fps_camadas":
@@ -273,7 +277,7 @@ func _unhandled_input(ev: InputEvent) -> void:
 	var dr := ev as InputEventScreenDrag
 	if dr != null and _sub == 3:
 		_acum_drag += dr.relative.y
-		var passo: float = _alt_linha()
+		var passo: float = maxf(_alt_linha(), 1.0)
 		while _acum_drag <= -passo:
 			_acum_drag += passo
 			_off = clampi(_off + 1, 0, maxi(0, _linhas().size() - VIS_SUB))

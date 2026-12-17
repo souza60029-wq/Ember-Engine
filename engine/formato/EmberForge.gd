@@ -313,6 +313,14 @@ static func _movelist(v: Variant) -> Array:
 	return r
 
 
+static func _lista_texto(v: Variant) -> Array:
+	var r: Array = []
+	if typeof(v) == TYPE_ARRAY:
+		for x in v:
+			r.append(str(x).left(20))
+	return r
+
+
 # Variações / passos de cadeia de um grupo da movelist: {id, nome, comando, comando_texto}.
 static func _lista_cmd(v: Variant) -> Array:
 	var r: Array = []
@@ -695,6 +703,8 @@ static func _move(nome: String, m: Dictionary, arquivos: Dictionary, tamanhos: D
 		fq["dx"] = o.x
 		fq["dy"] = int(fq["dy"]) + o.y
 		for tipo in (fq["boxes"] as Dictionary).keys():
+			if tipo == "pushbox" or tipo == "proxguard":
+				continue   # caixas "do corpo" (física/sensor) não acompanham o alinhamento do desenho
 			for b in fq["boxes"][tipo]:
 				b[0] = int(b[0]) + o.x
 				b[1] = int(b[1]) + o.y

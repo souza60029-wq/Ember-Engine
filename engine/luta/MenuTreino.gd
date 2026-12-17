@@ -22,6 +22,7 @@ const INTERVALOS_TICKS := [60, 90, 120, 150, 180, 240, 300]
 const DEFESAS := ["Nenhuma", "Em pé", "Agachado"]
 const CONTRA := ["Desligado", "Guard Cancel ao bloquear"]
 const RECUP := ["Normal", "Levantar sempre (Recovery)"]
+const CPU_OP := ["Desligada", "Nível 1 (fácil)", "Nível 2", "Nível 3", "Nível 4", "Nível 5 (difícil)"]
 const LIGADO := ["Desligado", "Ligado"]
 const HUD_OP := ["Ligado", "Desligado"]
 const VIDA_OP := ["Normal", "Recuperação automática"]
@@ -31,6 +32,7 @@ const FORCA_OP := ["Normal", "Recuperação automática", "Infinita"]
 const PAGINAS := [
 	{"titulo": "TREINO", "itens": [
 		{"k": "reiniciar", "t": "Reiniciar", "tipo": "btn", "rotulo": "Reiniciar posições e barras"},
+		{"k": "cpu", "t": "CPU controla o P2", "tipo": "op", "ops": CPU_OP},
 		{"k": "acao", "t": "Ação do P2 (repete sempre)", "tipo": "op", "ops": ACOES},
 		{"k": "golpe", "t": "Golpe do P2 (repete)", "tipo": "op", "ops": GOLPES},
 		{"k": "intervalo", "t": "Intervalo do golpe", "tipo": "op", "ops": INTERVALOS},
@@ -47,7 +49,7 @@ const PAGINAS := [
 		{"k": "forca2", "t": "Barra de força J2", "tipo": "op", "ops": FORCA_OP}]},
 ]
 
-const PadraoMenu := {"acao": 0, "golpe": 0, "intervalo": 3, "defesa": 0, "contra": 0, "recup": 0,
+const PadraoMenu := {"cpu": 0, "acao": 0, "golpe": 0, "intervalo": 3, "defesa": 0, "contra": 0, "recup": 0,
 	"hud": 0, "dados_principais": 0, "dados_ataque": 0, "vida1": 0, "vida2": 0, "forca1": 0, "forca2": 0}
 
 var aberto: bool = false

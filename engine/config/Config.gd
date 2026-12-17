@@ -33,6 +33,7 @@ var idioma := "pt"
 var em_luta := false
 # Modo debug: mostra hitboxes, hurtboxes e dados de combate. Padrão: desligado.
 var debug_hitboxes := false
+var cpu_nivel: int = 3   # nível da CPU nos modos de luta contra o computador (1 a 5)
 var debug_fps_camadas := false
 # Rotação da tela: automática (segue o aparelho), paisagem ou paisagem invertida.
 var rotacao := "automatica"
@@ -106,6 +107,14 @@ func definir_idioma(novo: String) -> void:
 	idioma = novo
 	_salvar()
 	idioma_mudou.emit()
+
+
+func definir_cpu_nivel(n: int) -> void:
+	n = clampi(n, 1, 5)
+	if n == cpu_nivel:
+		return
+	cpu_nivel = n
+	_salvar()
 
 
 func definir_debug(ligado: bool) -> void:
@@ -331,6 +340,7 @@ func _carregar() -> void:
 	if IDIOMAS.has(i):
 		idioma = i
 	debug_hitboxes = bool(dados.get("debug", false))
+	cpu_nivel = clampi(int(dados.get("cpu_nivel", 3)), 1, 5)
 	debug_fps_camadas = bool(dados.get("fps_camadas", false))
 	musica_menu_ligada = bool(dados.get("mus_menu", true))
 	musica_luta_ligada = bool(dados.get("mus_luta", true))
@@ -367,4 +377,4 @@ func _carregar() -> void:
 func _salvar() -> void:
 	var f := FileAccess.open(ARQUIVO, FileAccess.WRITE)
 	if f:
-		f.store_string(JSON.stringify({"modo": modo_escolhido, "idioma": idioma, "debug": debug_hitboxes, "fps_camadas": debug_fps_camadas, "rotacao": rotacao, "mus_menu": musica_menu_ligada, "mus_luta": musica_luta_ligada, "sons_luta": sons_luta_ligados, "normalizar": normalizador_som, "banidas": musicas_banidas, "hud": hud_modo, "filtro_video": filtro_video, "aa_video": aa_video, "hud_pos": [hud_pos.x, hud_pos.y], "mapas": {"1": mapas[1], "2": mapas[2]}}))
+		f.store_string(JSON.stringify({"cpu_nivel": cpu_nivel, "modo": modo_escolhido, "idioma": idioma, "debug": debug_hitboxes, "fps_camadas": debug_fps_camadas, "rotacao": rotacao, "mus_menu": musica_menu_ligada, "mus_luta": musica_luta_ligada, "sons_luta": sons_luta_ligados, "normalizar": normalizador_som, "banidas": musicas_banidas, "hud": hud_modo, "filtro_video": filtro_video, "aa_video": aa_video, "hud_pos": [hud_pos.x, hud_pos.y], "mapas": {"1": mapas[1], "2": mapas[2]}}))

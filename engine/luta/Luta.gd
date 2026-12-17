@@ -66,6 +66,9 @@ var toques := {}
 var mask1 := {}
 var mask2 := {}
 var ko_t := 0
+const Cpu = preload("res://engine/luta/Cpu.gd")
+var cpu = Cpu.new()                # CPU do jogador 2 (treino: opcional; arcade/clássico/história: ligada)
+var _modo_nome: String = "treino"
 var treino = MenuTreino.new()      # menu de pausa e boneco do modo treino
 var _modo_treino: bool = true
 var _cenario: Texture2D = null      # fundo do modo (treino: sala de treino, parte 2)
@@ -89,6 +92,7 @@ func _init() -> void:
 func _ready() -> void:
 	_carregar_lutadores()
 	_carregar_cenario()
+	cpu.carregar()
 	_precarregar(dados1, pasta1)
 	_precarregar(dados2, pasta2)
 	_aplicar_video()
@@ -105,6 +109,7 @@ func _aplicar_video() -> void:
 func _carregar_cenario() -> void:
 	var modo: String = str(get_node("/root/Navegacao").modo_luta) if has_node("/root/Navegacao") else "treino"
 	_modo_treino = modo == "treino"
+	_modo_nome = modo
 	_cenario = Sprites.textura(CENARIO_TREINO) if modo == "treino" else null
 
 
@@ -123,6 +128,16 @@ func _precarregar(dados: Dictionary, pasta: String) -> void:
 
 func _process(_delta: float) -> void:
 	queue_redraw()
+
+# Nível da CPU do P2: 0 = desligada (jogador 2 humano). Treino: escolhido no menu de pausa (começa desligada).
+# Arcade, clássico e história: ligada, no nível das configurações. Versus e coop continuam com o 2º jogador.
+func _nivel_cpu() -> int:
+	if _modo_treino:
+		return int(treino.cfg.get("cpu", 0))
+	if ["arcade", "classico", "historia"].has(_modo_nome) and has_node("/root/Config"):
+		return int(get_node("/root/Config").cpu_nivel)
+	return 0
+
 
 # Chamado pelo botão MENU (Navegacao): no treino abre/fecha o menu de pausa. Devolve false fora do treino.
 func alternar_menu_treino() -> bool:
@@ -146,6 +161,13 @@ func _physics_process(_delta: float) -> void:
 			dir2 = bo["dir"]
 		for k in TECLAS:
 			raw2[k] = bool(raw2.get(k, false)) or bool(bo["raw"][k])
+	cpu.nivel = _nivel_cpu()
+	if cpu.nivel > 0:
+		var bc: Dictionary = cpu.entrada(self)
+		if (bc["dir"] as Vector2) != Vector2.ZERO:
+			dir2 = bc["dir"]
+		for k in TECLAS:
+			raw2[k] = bool(raw2.get(k, false)) or bool(bc["raw"][k])
 	_passo_jogador(p2, dir2, raw2, mask2)
 	_proximidade()
 	_resolver_combate(p1, p2)
@@ -158,6 +180,8 @@ func _physics_process(_delta: float) -> void:
 	_atualizar_zoom_fx()
 	if _modo_treino:
 		treino.passo(self)
+	if cpu.nivel > 0:
+		cpu.observar(self)
 	_tocar_eventos(p1, id1)
 	_tocar_eventos(p2, id2)
 	_passo_projeteis()
@@ -165,6 +189,8 @@ func _physics_process(_delta: float) -> void:
 	_expirar_combos()
 	if p1.estado == Personagem.Estado.KO or p2.estado == Personagem.Estado.KO:
 		ko_t += 1
+		if ko_t == 1 and cpu.nivel > 0:
+			cpu.salvar()
 		if ko_t > FRAMES_KO:
 			_reiniciar_luta()
 	else:
@@ -977,6 +1003,8 @@ func _expirar_combo(atk, dfn) -> void:
 		dfn.dano_combo = 0.0
 
 # Pushbox: os corpos não se atravessam; somente a esquiva pelo botão ESQ atravessa o oponente.
+var _lado_corpos: bool = true   # último lado conhecido (p1 à esquerda?), para quando as posições empatam
+
 func _separar_corpos() -> void:
 	if p1.esquivando_invulneravel() or p2.esquivando_invulneravel():
 		return
@@ -984,7 +1012,10 @@ func _separar_corpos() -> void:
 	var b: Rect2 = p2.corpo_rect()
 	if not a.intersects(b):
 		return
-	var a_esq: bool = a.position.x + a.size.x * 0.5 <= b.position.x + b.size.x * 0.5
+	# Quem está de cada lado vem da posição dos personagens (não do centro das caixas, que muda por quadro):
+	# senão uma caixa que "pula" fazia o empurrão inverter e um atravessava o outro.
+	var a_esq: bool = p1.pos.x < p2.pos.x if absf(p1.pos.x - p2.pos.x) > 0.5 else _lado_corpos
+	_lado_corpos = a_esq
 	var falta: float = (a.end.x - b.position.x) if a_esq else (b.end.x - a.position.x)
 	if falta <= 0.0:
 		return

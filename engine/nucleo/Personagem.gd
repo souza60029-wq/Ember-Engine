@@ -201,6 +201,8 @@ var ar_tempo: int = 0
 var parado_t: int = 0
 var defesa_aviso: int = 0
 var reacao_nivel: String = "mid"
+var _corpo_l: Vector2 = Vector2.ZERO   # pushbox suavizada: bordas (menor, maior) para a frente
+var _corpo_ok: bool = false
 var _hist: Array = []
 var _hist_golpes: Array = []
 var _ult_idx_tag: int = -1
@@ -1349,6 +1351,7 @@ func altura_corpo() -> float:
 
 func resetar(x: float, olhando_direita: bool) -> void:
 	pos = Vector2(x, CHAO_Y)
+	_corpo_ok = false
 	_levanta_costas = false
 	_trv_nome = ""
 	_custo_pend = {}
@@ -1426,6 +1429,7 @@ func resetar(x: float, olhando_direita: bool) -> void:
 # ---------- Entrada e estados ----------
 
 func atualizar(dir: Vector2, apertados: Dictionary) -> void:
+	_atualizar_corpo()
 	relogio += 1
 	pulse_ocioso += 1
 	if pulse > 0.0 and pulse_ocioso > PULSE_ESPERA:
@@ -2146,7 +2150,8 @@ func _guard_cancel() -> void:
 
 # ---------- Hitbox e colisão (quem decide o acerto é a Luta) ----------
 
-func corpo_rect() -> Rect2:
+# Corpo físico (pushbox) que o quadro atual pede, no mundo. Vazio = sem dados do Forge.
+func _corpo_alvo() -> Rect2:
 	if tem_forge():
 		var f: Dictionary = quadro_forge()
 		var rs: Array = _rects_forge(f, "pushbox")
@@ -2157,6 +2162,35 @@ func corpo_rect() -> Rect2:
 			for r in rs:
 				u = u.merge(r)
 			return u
+	return Rect2()
+
+
+# As bordas laterais do corpo andam no máximo PUSH_VEL px por tick até a caixa do quadro (em coordenadas
+# "para a frente", que não mudam quando o personagem vira). A altura e a base seguem o quadro direto.
+func _atualizar_corpo() -> void:
+	var t: Rect2 = _corpo_alvo()
+	if t.size == Vector2.ZERO:
+		_corpo_ok = false
+		return
+	var s: float = 1.0 if direita else -1.0
+	var a: float = (t.position.x - pos.x) * s
+	var b: float = (t.end.x - pos.x) * s
+	var alvo := Vector2(minf(a, b), maxf(a, b))
+	if not _corpo_ok:
+		_corpo_l = alvo
+		_corpo_ok = true
+	else:
+		_corpo_l.x = move_toward(_corpo_l.x, alvo.x, Combate.PUSH_VEL)
+		_corpo_l.y = move_toward(_corpo_l.y, alvo.y, Combate.PUSH_VEL)
+
+
+func corpo_rect() -> Rect2:
+	var t: Rect2 = _corpo_alvo()
+	if t.size != Vector2.ZERO:
+		if not _corpo_ok:
+			return t
+		var x0: float = pos.x + _corpo_l.x if direita else pos.x - _corpo_l.y
+		return Rect2(x0, t.position.y, _corpo_l.y - _corpo_l.x, t.size.y)
 	var w: float = CORPO_LARGURA * escala
 	var h: float = altura_corpo()
 	return Rect2(pos.x - w * 0.5, pos.y - h, w, h)

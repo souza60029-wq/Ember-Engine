@@ -323,6 +323,16 @@ static func normalizar_golpe(g_in: Dictionary) -> Dictionary:
 	for chave in r.keys():
 		if g.has(chave):
 			r[chave] = g[chave]
+	# Extras que vêm da Forge (não fazem parte do padrão): sem isto eram descartados aqui.
+	for ch in ["uma_tentativa", "custo_so_acerto", "barra_enche"]:
+		if g.has(ch):
+			r[ch] = bool(g[ch])
+	if g.has("grupo"):
+		r["grupo"] = str(g["grupo"])
+	if g.has("vida_max"):
+		r["vida_max"] = clampf(float(g["vida_max"]), 1.0, 100.0)
+	if g.has("zoom") and typeof(g["zoom"]) == TYPE_DICTIONARY:
+		r["zoom"] = g["zoom"]
 
 	r["nome"] = str(r["nome"]).strip_edges().left(40)
 	if r["nome"] == "":
