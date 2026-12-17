@@ -265,7 +265,7 @@ static func _lista_texto(v: Variant) -> Array:
 	var r: Array = []
 	if typeof(v) == TYPE_ARRAY:
 		for x in v:
-			r.append(str(x))
+			r.append(str(x).left(20))
 	return r
 
 
@@ -310,14 +310,6 @@ static func _movelist(v: Variant) -> Array:
 			"variantes": _lista_cmd(e.get("variantes", null)), "cadeia": _lista_cmd(e.get("cadeia", null)),
 			"comando": Formato.normalizar_input(e.get("comando", {})), "comando_texto": str(e.get("comando_texto", "")),
 			"versao": str(e.get("versao", "unica")), "versao_fraca": str(e.get("versao_fraca", "")), "versao_forte": str(e.get("versao_forte", ""))})
-	return r
-
-
-static func _lista_texto(v: Variant) -> Array:
-	var r: Array = []
-	if typeof(v) == TYPE_ARRAY:
-		for x in v:
-			r.append(str(x).left(20))
 	return r
 
 
