@@ -107,3 +107,7 @@ Parede (Wall) com velocidade e altura; começo do núcleo em Rust; Android: sele
 - Golpe com "Ao chegar no fim: Trava" no ar agora fica no último quadro até pousar (antes voltava ao pulo no meio do ar). Limite de 10 s.
 - CPU: usa todos os golpes do personagem (normais, comandos de direção, charge, golpes no ar, com barra, com condição agachado/de pé, cadeias "depois de" quando acerta), escolhendo pelo alcance medido nas hitboxes; projéteis só de longe; pula para a frente para se aproximar (nível 2+). Respeita chance única, barra e condições como o jogador.
 - Mantidas as correções da outra IA já no repositório (função `_lista_texto` duplicada e teste do chão).
+
+## 0.14.2 / 0.14.3 (junto, substitui o PATCH27)
+- Trava de sprite ("Ao chegar no fim: Trava"): `trava_solta` = lista de condições/estados que soltam a trava (mesmas condições do "Parar o loop se…" + novo tipo `estado`: pousou, no_ar, agachado, parado). Com a lista, o golpe fica no quadro de trava sem contar o tempo do golpe (não depende de startup/active/recovery) e termina na hora ao soltar. Sem lista: vale o tempo do golpe, como antes. Limite de 10 s.
+- Trava de movimento: novo modo "golpe inteiro" (não depende de recovery) e lista `solta` (condições/estados) que solta a trava em qualquer modo; depois de solta não volta a travar no mesmo movimento.

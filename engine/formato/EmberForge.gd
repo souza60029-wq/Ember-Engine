@@ -486,11 +486,21 @@ static func _zoom(v: Variant, mapa: Dictionary) -> Dictionary:
 
 
 # Trava de movimento: {modo "ticks"/"quadros"/"recovery", ticks, de, ate (quadros da engine; -1 = último), quebra: [golpes]}. Vazio = sem trava.
+# Condições "parar/soltar se…": [{k, valor}] com os tipos conhecidos (inclui "estado": pousou, no_ar, agachado, parado).
+static func _lista_parar(v: Variant) -> Array:
+	var parar: Array = []
+	if typeof(v) == TYPE_ARRAY:
+		for c in v:
+			if typeof(c) == TYPE_DICTIONARY and ["analogico_igual", "analogico_diferente", "botao_apertado", "botao_solto", "colisao", "acertou", "estado"].has(str(c.get("k", ""))):
+				parar.append({"k": str(c["k"]), "valor": str(c.get("valor", ""))})
+	return parar
+
+
 static func _trava(v: Variant, mapa: Dictionary) -> Dictionary:
 	if typeof(v) != TYPE_DICTIONARY:
 		return {}
 	var modo: String = str(v.get("modo", "recovery"))
-	if not ["ticks", "quadros", "recovery"].has(modo):
+	if not ["ticks", "quadros", "recovery", "golpe"].has(modo):
 		modo = "recovery"
 	var ate_f: int = int(v.get("ate", -1))
 	var q: Array = []
@@ -498,7 +508,7 @@ static func _trava(v: Variant, mapa: Dictionary) -> Dictionary:
 		for n in v["quebra"]:
 			q.append(str(n).left(60))
 	return {"modo": modo, "ticks": clampi(int(v.get("ticks", 20)), 1, 600), "de": int(mapa.get(int(v.get("de", 0)), 0)),
-		"ate": -1 if ate_f < 0 else int(mapa.get(ate_f, -1)), "quebra": q}
+		"ate": -1 if ate_f < 0 else int(mapa.get(ate_f, -1)), "quebra": q, "solta": _lista_parar(v.get("solta", []))}
 
 
 static func _primeira_hitbox(mv: Dictionary) -> Array:
@@ -556,11 +566,7 @@ static func _trechos(v: Variant, mapa: Dictionary) -> Array:
 		return r
 	for t in v:
 		if typeof(t) == TYPE_DICTIONARY and mapa.has(int(t.get("de", -1))) and mapa.has(int(t.get("ate", -1))):
-			var parar: Array = []
-			if typeof(t.get("parar_se", [])) == TYPE_ARRAY:
-				for c in t.get("parar_se", []):
-					if typeof(c) == TYPE_DICTIONARY and ["analogico_igual", "analogico_diferente", "botao_apertado", "botao_solto", "colisao", "acertou"].has(str(c.get("k", ""))):
-						parar.append({"k": str(c["k"]), "valor": str(c.get("valor", ""))})
+			var parar: Array = _lista_parar(t.get("parar_se", []))
 			r.append({"de": int(mapa[int(t["de"])]), "ate": int(mapa[int(t["ate"])]), "vezes": maxi(int(t.get("vezes", 1)), 0),
 				"modo": "vai_e_volta" if str(t.get("modo", "normal")) == "vai_e_volta" else "normal",
 				"saida": "imediata" if str(t.get("saida", "fim_do_ciclo")) == "imediata" else "fim_do_ciclo", "parar": parar})
@@ -754,7 +760,8 @@ static func _move(nome: String, m: Dictionary, arquivos: Dictionary, tamanhos: D
 		"cron": linha["cron"],
 		"cron_loop": linha["loop"],
 		"usa_trechos": tem_rep,
-		"trava": str(m.get("repeticao", "")) == "trava" or m.has("travar_em"),   # ao fim, fica no último quadro (golpe no ar: até pousar)
+		"trava": str(m.get("repeticao", "")) == "trava" or m.has("travar_em"),
+		"trava_solta": _lista_parar(m.get("trava_solta", [])),   # ao fim, fica no último quadro (golpe no ar: até pousar)
 		"trechos": trechos,
 		"dinamico": dinamico,           # tem "parar_se": a engine anda frame a frame (cursor)
 		"fases": bool(m.get("fases", false)),

@@ -135,6 +135,8 @@ var _pulo_curva: Array = []   # curva da Forge para a altura do pulo (vazio = pa
 var _pulo_alt: float = 0.0
 var _pulo_pins: Array = []            # sprites fixados nos pontos da curva: [{t, i}] (quadro i a partir do instante t)
 var _pouso_t: int = 0                # ticks de recovery de aterrissagem que faltam (quadros "recovery" no fim do pulo)
+var _trv_solto: bool = false          # a trava de movimento já foi solta por condição/estado
+var _trava_ate: int = -1              # golpe com trava: só pode acabar depois deste tick
 var _trava_t: int = 0                 # ticks que o golpe aéreo está parado no último quadro ("Trava")
 var _tentou: Dictionary = {}           # golpes de "chance única" já tentados: chave -> estava no ar quando tentou
 var _ar_anim: Dictionary = {}          # animação do pulo guardada quando um golpe aéreo começa (volta de onde parou, não do quadro 0)
@@ -636,11 +638,19 @@ func _trava_vale() -> bool:
 	var tv: Dictionary = _move_ok(_trv_nome).get("trava_mov", {})
 	if tv.is_empty():
 		return false
+	if _trv_solto:
+		return false
+	var solta: Array = tv.get("solta", [])
+	if not solta.is_empty() and _parar_ok(solta):
+		_trv_solto = true   # uma condição/estado soltou a trava: não volta a travar neste movimento
+		return false
 	var modo: String = str(tv["modo"])
 	if modo == "ticks":
 		return _trv_t < int(tv["ticks"])
 	if _anim_nome != _trv_nome:
 		return false   # saiu da animação: as travas por quadro/recovery terminam
+	if modo == "golpe":
+		return true
 	var mt: Dictionary = move_resolvido(_trv_nome)
 	var fi: int = _indice_forge(mt, _trv_nome)
 	if fi < 0:
@@ -677,6 +687,7 @@ func _trv_iniciar(nm: String) -> void:
 	if not _move_ok(nm).get("trava_mov", {}).is_empty():
 		_trv_nome = nm
 		_trv_t = 0
+		_trv_solto = false
 		return
 	if _trv_nome == "":
 		return
@@ -1267,6 +1278,15 @@ func _parar_ok(lista: Array) -> bool:
 			"botao_solto":
 				if not bool(_bt_antes.get(v, false)):
 					return true
+			"estado":
+				if v == "pousou" and not no_chao:
+					return true
+				if v == "no_ar" and no_chao:
+					return true
+				if v == "agachado" and agachado:
+					return true
+				if v == "parado" and not no_chao and dig == 5:
+					return true
 			"colisao":
 				if v == "parede" and na_parede():
 					return true
@@ -1692,16 +1712,29 @@ func _executar(g: Dictionary, encadeado: bool = false) -> void:
 	_forge_tags()
 
 
-# Golpe com "Ao chegar no fim: Trava" e ainda no ar: fica no último quadro até pousar (ou apanhar), em vez de
-# voltar ao pulo no meio do ar. Limite de 10 s para nunca prender o personagem.
-func _segurar_ultimo_quadro() -> bool:
-	if forge.is_empty() or not no_chao or _trava_t >= 600:
+# "Ao chegar no fim: Trava" com condições de soltar: ao chegar ao quadro de trava o golpe fica nele, sem contar o
+# tempo do golpe (não precisa de startup/active/recovery), até uma condição ou estado (pousou, no ar, agachado,
+# parado, botão, analógico, colisão, acertou) acontecer. Aí o golpe termina na hora. Sem condições: vale o tempo
+# normal do golpe. Devolve true quando tratou o tick. Limite de 10 s para nunca prender o personagem.
+func _trava_do_golpe() -> bool:
+	_trava_ate = -1
+	if forge.is_empty():
 		return false
 	var m: Dictionary = move_resolvido(nome_move())
 	if m.is_empty() or not bool(m.get("trava", false)):
 		return false
+	var soltas: Array = m.get("trava_solta", [])
+	if soltas.is_empty():
+		return false
+	var n: int = (m["cron"] as Array).size()
+	if tempo < n:
+		_trava_ate = n   # ainda tocando até o quadro de trava: o tempo do golpe não encerra antes disso
+		return false
+	if _parar_ok(soltas) or _trava_t >= 600:
+		_fim_do_golpe()
+		return true
 	_trava_t += 1
-	tempo = maxi(total_ataque, (m["cron"] as Array).size()) + 1
+	tempo = n
 	return true
 
 
@@ -1717,9 +1750,9 @@ func _processar_ataque(apertados: Dictionary) -> void:
 						return   # o frame espera o evento (acertou, botão, colisão) antes de seguir
 					_prox_reset()
 	tempo += 1
-	if tempo > total_ataque:
-		if _segurar_ultimo_quadro():
-			return
+	if _trava_do_golpe():
+		return
+	if tempo > total_ataque and tempo >= _trava_ate:
 		_fim_do_golpe()
 		return
 	# Formato 2: golpe com condição "depois de" interrompe o atual e começa no frame 0.
