@@ -1,5 +1,5 @@
 {
- "versao": "0.14.1",
+ "versao": "0.14.3",
  "repositorio": "souza60029-wq/Ember-Engine",
  "branch": "main",
  "notas": [
@@ -17,7 +17,7 @@
   "engine/editor/EditorBlocos.gd": "ea335f4499b83e528ebaeae6c96c176777222a90d31be65fb3abd9392637f079",
   "engine/editor/EditorPersonagem.gd": "3fa843130325030dcc8e680c8f468bdcf5137f4f24ca6cf89338e2330ff1343c",
   "engine/exportar/TelaExportar.gd": "a61ea9c64f4ba0d7b61999af040e77cb48121110343f6ef84d3434d346d6f4b3",
-  "engine/formato/EmberForge.gd": "f12f411d53d014b7fa878c504545b879f7ba68908a69245722c6b3a6272ee2b7",
+  "engine/formato/EmberForge.gd": "653f9fabb5de87329395abdeb18f82732ee7230ab823b3cee6b3717892922791",
   "engine/formato/Formato.gd": "3df7760eaa69744f5c6b91262a416bd0f984dde0e3106eb36ac89d6fe451deee",
   "engine/formato/Medidas.gd": "08ea2d6f9fe212b94d8fc4e91f7d64548a036a9db20d42dc90e1fe13105fd922",
   "engine/formato/Pacote.gd": "9763469eede557e0da41e27dc31df7614ec5480ae07ad32dc704f2e8f0011530",
@@ -36,7 +36,7 @@
   "engine/nucleo/Fonte.gd": "b0f40cb5bb1419df66e27a52b856ea4949df8f6329a619d9340b4b1f739917d9",
   "engine/nucleo/Glifos.gd": "a11be6fbdc4d75b9cd25be2e02441f7345778d0db845cbb32f23578b11cfa39c",
   "engine/nucleo/Nucleo.gd": "e8b77b70992aadd2d13dc31a3cdbcc1a85746bdeda1ddebeec5dd498d67e83bd",
-  "engine/nucleo/Personagem.gd": "1151473abb0af766b5ebe83ad88f3a8b9b47db5855ed81349bc64c6f339377d6",
+  "engine/nucleo/Personagem.gd": "aaa8e4679217e75b1f8fe18f5e91b33c2b5455e02402e39de4792463753bab32",
   "engine/nucleo/Seletor.gd": "dee99e45a2f0625d2d7e71eae13cdd9b10491e25f0ed3214bfef77758e586848",
   "engine/nucleo/Sprites.gd": "eb957945341e7e828518e40347678fb490b6f5f2b77df77f636053448764be87",
   "engine/selecao/Selecao.gd": "f421d613c069fcd7ccce19c6af71bdae5eec5a36facbe36eae4b264d2e829833",
