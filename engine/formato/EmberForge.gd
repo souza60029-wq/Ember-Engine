@@ -754,6 +754,7 @@ static func _move(nome: String, m: Dictionary, arquivos: Dictionary, tamanhos: D
 		"cron": linha["cron"],
 		"cron_loop": linha["loop"],
 		"usa_trechos": tem_rep,
+		"trava": str(m.get("repeticao", "")) == "trava" or m.has("travar_em"),   # ao fim, fica no último quadro (golpe no ar: até pousar)
 		"trechos": trechos,
 		"dinamico": dinamico,           # tem "parar_se": a engine anda frame a frame (cursor)
 		"fases": bool(m.get("fases", false)),

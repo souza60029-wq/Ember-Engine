@@ -102,3 +102,8 @@ Parede (Wall) com velocidade e altura; começo do núcleo em Rust; Android: sele
 ## 0.14.0
 - CPU do jogador 2, níveis 1 a 5 (`engine/luta/Cpu.gd`). Treino: opção "CPU controla o P2" no menu de pausa, começa **desligada**. Arcade, clássico e história: ligada, no nível de Configurações > Jogo > Nível da CPU (padrão 3, salvo em config). Versus e coop continuam com o 2º jogador humano.
 - A CPU aperta botões e comandos de direção dos golpes do próprio personagem (sem custo de barra, sem condições, sem charge). Aprende o estilo do jogador 1 (pulos, golpes baixos/altos, esquivas, defesas, distância) em user://cpu_perfil.json; o nível define quanto usa o aprendizado.
+
+## 0.14.1
+- Golpe com "Ao chegar no fim: Trava" no ar agora fica no último quadro até pousar (antes voltava ao pulo no meio do ar). Limite de 10 s.
+- CPU: usa todos os golpes do personagem (normais, comandos de direção, charge, golpes no ar, com barra, com condição agachado/de pé, cadeias "depois de" quando acerta), escolhendo pelo alcance medido nas hitboxes; projéteis só de longe; pula para a frente para se aproximar (nível 2+). Respeita chance única, barra e condições como o jogador.
+- Mantidas as correções da outra IA já no repositório (função `_lista_texto` duplicada e teste do chão).

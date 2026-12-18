@@ -135,6 +135,7 @@ var _pulo_curva: Array = []   # curva da Forge para a altura do pulo (vazio = pa
 var _pulo_alt: float = 0.0
 var _pulo_pins: Array = []            # sprites fixados nos pontos da curva: [{t, i}] (quadro i a partir do instante t)
 var _pouso_t: int = 0                # ticks de recovery de aterrissagem que faltam (quadros "recovery" no fim do pulo)
+var _trava_t: int = 0                 # ticks que o golpe aéreo está parado no último quadro ("Trava")
 var _tentou: Dictionary = {}           # golpes de "chance única" já tentados: chave -> estava no ar quando tentou
 var _ar_anim: Dictionary = {}          # animação do pulo guardada quando um golpe aéreo começa (volta de onde parou, não do quadro 0)
 var _pulo_espera: int = 0              # ticks que faltam para poder pular de novo (intervalo entre saltos)
@@ -1677,6 +1678,7 @@ func _executar(g: Dictionary, encadeado: bool = false) -> void:
 	golpe_atual = g.duplicate(true)
 	eventos.append({"tipo": "golpe", "golpe": golpe_atual})
 	golpe_acertou = false
+	_trava_t = 0
 	_ult_idx_tag = -1
 	_solta_tick = -1
 	_magia_nasceu = false
@@ -1688,6 +1690,19 @@ func _executar(g: Dictionary, encadeado: bool = false) -> void:
 	_blocos_do_quadro()
 	_sons_do_quadro()
 	_forge_tags()
+
+
+# Golpe com "Ao chegar no fim: Trava" e ainda no ar: fica no último quadro até pousar (ou apanhar), em vez de
+# voltar ao pulo no meio do ar. Limite de 10 s para nunca prender o personagem.
+func _segurar_ultimo_quadro() -> bool:
+	if forge.is_empty() or not no_chao or _trava_t >= 600:
+		return false
+	var m: Dictionary = move_resolvido(nome_move())
+	if m.is_empty() or not bool(m.get("trava", false)):
+		return false
+	_trava_t += 1
+	tempo = maxi(total_ataque, (m["cron"] as Array).size()) + 1
+	return true
 
 
 func _processar_ataque(apertados: Dictionary) -> void:
@@ -1703,6 +1718,8 @@ func _processar_ataque(apertados: Dictionary) -> void:
 					_prox_reset()
 	tempo += 1
 	if tempo > total_ataque:
+		if _segurar_ultimo_quadro():
+			return
 		_fim_do_golpe()
 		return
 	# Formato 2: golpe com condição "depois de" interrompe o atual e começa no frame 0.

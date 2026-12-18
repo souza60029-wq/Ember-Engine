@@ -10,6 +10,7 @@ extends RefCounted
 # Nunca foi rodada: os números abaixo são um ponto de partida para ajustar jogando.
 
 const Personagem = preload("res://engine/nucleo/Personagem.gd")
+const Barra = preload("res://engine/nucleo/Barra.gd")
 const ARQUIVO := "user://cpu_perfil.json"
 
 # índice 0 = nível 1 ... índice 4 = nível 5
@@ -126,44 +127,92 @@ func observar(l) -> void:
 
 # ---------- Golpes disponíveis ----------
 
-# Lista de {"botao", "seq", "janela", "especial"} dos golpes que a CPU sabe apertar sozinha.
-func _golpes_usaveis(p2) -> Array:
+# Todos os golpes do personagem que têm comando (normais, comandos de direção, charge, golpes no ar e com
+# barra), com o alcance medido nas hitboxes do próprio personagem. Guardado enquanto a lista não muda.
+func _catalogo(p2) -> Array:
 	if _cache_de == p2 and _cache_n == p2.golpes.size():
 		return _cache_golpes
 	var r: Array = []
+	var moves: Dictionary = (p2.forge.get("moves", {}) as Dictionary) if not p2.forge.is_empty() else {}
 	for g in p2.golpes:
-		if int(g.get("custo", 0)) > 0 or bool(g.get("so_ar", false)):
-			continue
-		if not (g.get("condicoes", []) as Array).is_empty():
-			continue
 		var inp: Dictionary = g.get("input", {})
-		if inp.is_empty() or inp.has("charge"):
+		if inp.is_empty():
 			continue
 		var botao: String = str(inp.get("botao", ""))
 		if not TECLAS.has(botao):
 			continue
 		var seq: Array = []
+		var ha_direcao: bool = false
 		for d in inp.get("seq", []):
+			seq.append(int(d))
 			if int(d) != 5:
-				seq.append(int(d))
-		r.append({"botao": botao, "seq": seq, "janela": int(inp.get("janela", 24)), "especial": not seq.is_empty()})
+				ha_direcao = true
+		if not ha_direcao:
+			seq = []
+		var alcance: float = 0.0
+		var projetil: bool = false
+		var mv: Dictionary = moves.get(str(g.get("forge_move", "")), {})
+		for fr in mv.get("frames", []):
+			for hb in ((fr.get("boxes", {}) as Dictionary).get("hitbox", [])):
+				alcance = maxf(alcance, (float(hb[0]) + float(hb[2])) * p2.escala_sprite)
+			if typeof(fr.get("magia", null)) == TYPE_DICTIONARY:
+				projetil = true
+		if projetil:
+			alcance = maxf(alcance, 600.0)
+		if alcance <= 0.0:
+			alcance = PERTO
+		var agacha: bool = false
+		for c in g.get("condicoes", []):
+			if str(c.get("k", "")) == "agachado":
+				agacha = true
+		var ch: Dictionary = inp.get("charge", {})
+		r.append({"g": g, "botao": botao, "seq": seq, "janela": int(inp.get("janela", 24)), "charge": ch,
+			"alcance": alcance, "projetil": projetil, "agacha": agacha,
+			"encadeia": (g.get("condicoes", []) as Array).any(func(c): return str(c.get("k", "")).begins_with("depois_de"))})
 	_cache_golpes = r
 	_cache_de = p2
 	_cache_n = p2.golpes.size()
 	return r
 
 
-func _empilhar(g: Dictionary) -> void:
+# Golpes que a engine deixaria sair agora (mesmas regras do jogador: condições, barra, só no ar, chance única).
+func _disponiveis(p2, dist: float, encadeando: bool) -> Array:
+	var r: Array = []
+	for c in _catalogo(p2):
+		var g: Dictionary = c["g"]
+		if bool(c["encadeia"]) != encadeando:
+			continue
+		if not p2._condicoes_ok(g) or p2.barra.valor < Barra.custo_do_golpe(g):
+			continue
+		if bool(g.get("so_ar", false)) and not p2.no_chao:
+			continue
+		if bool(g.get("uma_tentativa", false)) and p2._tentou.has(p2._chave_golpe(g)):
+			continue
+		if not encadeando and dist > float(c["alcance"]) + 10.0:
+			continue
+		if bool(c["projetil"]) and dist < PERTO * 1.2 and not encadeando:
+			continue   # projétil só de longe
+		r.append(c)
+	return r
+
+
+func _empilhar(c: Dictionary) -> void:
 	_fila.clear()
 	_passo_t = 0
-	var seq: Array = g["seq"]
-	if seq.is_empty():
-		_fila.append({"n": 5, "ticks": 3, "botao": str(g["botao"])})
+	var seq: Array = c["seq"]
+	var baixo: int = 2 if bool(c["agacha"]) else 5
+	var ch: Dictionary = c["charge"]
+	if not ch.is_empty():
+		_fila.append({"n": int(ch["segurar"]), "ticks": int(ch["tempo"]) + 2, "botao": ""})
+		_fila.append({"n": int(ch["soltar"]), "ticks": 4, "botao": str(c["botao"])})
 		return
-	var por: int = clampi(int(g["janela"]) / maxi(seq.size(), 1), 1, 3)
+	if seq.is_empty():
+		_fila.append({"n": baixo, "ticks": 3, "botao": str(c["botao"])})
+		return
+	var por: int = clampi(int(c["janela"]) / maxi(seq.size(), 1), 1, 3)
 	for i in range(seq.size()):
 		var ultimo: bool = i == seq.size() - 1
-		_fila.append({"n": int(seq[i]), "ticks": por + (2 if ultimo else 0), "botao": str(g["botao"]) if ultimo else ""})
+		_fila.append({"n": int(seq[i]), "ticks": por + (2 if ultimo else 0), "botao": str(c["botao"]) if ultimo else ""})
 
 
 # Direção numérica (teclado numérico, 6 = para a frente) -> direção no mundo.
@@ -216,6 +265,13 @@ func entrada(l) -> Dictionary:
 	if p2.estado == Personagem.Estado.CAIDO and nivel >= 3 and (_t % 4) < 2:
 		raw["ESQ"] = true
 		return {"dir": dir, "raw": raw}
+	# Continua o combo: golpes que só saem "depois de" outro (cadeias), quando o golpe atual acertou.
+	if p2.estado == Personagem.Estado.ATACANDO and p2.golpe_acertou and nivel >= 2 and _t >= _prox_decisao:
+		var cad: Array = _disponiveis(p2, dist, true)
+		_prox_decisao = _t + 4
+		if not cad.is_empty() and randf() < 0.35 + 0.12 * nivel:
+			_empilhar(cad[randi() % cad.size()])
+			return {"dir": dir, "raw": raw}
 	if not livre:
 		return {"dir": dir, "raw": raw}
 
@@ -244,28 +300,45 @@ func entrada(l) -> Dictionary:
 		return {"dir": dir, "raw": raw}
 	_prox_decisao = _t + int(DECISAO[i]) + randi() % 6
 
-	var golpes: Array = _golpes_usaveis(p2)
+	var livres: Array = _disponiveis(p2, dist, false)
 	# Anti-aéreo: o P1 está no ar perto; quanto mais ele pula, mais a CPU se prepara.
-	if p1.no_chao and dist < PERTO * 1.6 and nivel >= 2:
+	if p1.no_chao and not p2.no_chao and dist < PERTO * 1.6 and nivel >= 2 and not livres.is_empty():
 		if randf() < 0.3 + 0.6 * _taxa("pulo"):
-			var aa: Array = golpes.filter(func(g): return not bool(g["especial"]))
-			if not aa.is_empty():
-				_empilhar(aa[randi() % aa.size()])
-				return {"dir": dir, "raw": raw}
-	# Ataque quando perto.
-	var agressao: float = float(AGRESSAO[i]) + 0.2 * _taxa("defesa") - 0.1 * _taxa("ataque")
-	if dist < PERTO and not golpes.is_empty() and randf() < clampf(agressao, 0.05, 0.85):
-		var pool: Array = golpes.filter(func(g): return not bool(g["especial"]) or nivel >= 3)
-		if not pool.is_empty():
-			_empilhar(pool[randi() % pool.size()])
+			_empilhar(livres[randi() % livres.size()])
 			return {"dir": dir, "raw": raw}
-	# Contra quem fica longe (zoner): chega junto. Esquiva a partir do nível 4.
+	# Ataque: usa qualquer golpe que alcance o oponente (normais, comandos, charge, no ar, com barra).
+	var agressao: float = float(AGRESSAO[i]) + 0.2 * _taxa("defesa") - 0.1 * _taxa("ataque")
+	if not livres.is_empty() and randf() < clampf(agressao + (0.25 if dist > PERTO else 0.0), 0.05, 0.9):
+		var pool: Array = livres.filter(func(c): return nivel >= 3 or (c["seq"] as Array).is_empty() and (c["charge"] as Dictionary).is_empty())
+		if not pool.is_empty():
+			# golpes com barra e comandos pesam mais quando a CPU é forte
+			var pesos: Array = []
+			var soma: float = 0.0
+			for c in pool:
+				var w: float = 1.0
+				if Barra.custo_do_golpe(c["g"]) > 0.0:
+					w = 1.5 + 0.3 * nivel
+				elif not (c["seq"] as Array).is_empty():
+					w = 1.0 + 0.2 * nivel
+				pesos.append(w)
+				soma += w
+			var x: float = randf() * soma
+			for k in range(pool.size()):
+				x -= float(pesos[k])
+				if x <= 0.0 or k == pool.size() - 1:
+					_empilhar(pool[k])
+					break
+			return {"dir": dir, "raw": raw}
+	# Sem golpe ao alcance: chega junto, às vezes pulando para a frente (a partir do nível 2).
 	if dist > PERTO * 1.3:
 		var quer_chegar: float = 0.55 + 0.4 * _longe_taxa()
 		if randf() < quer_chegar:
-			dir = Vector2(frente, 0.0)
-			_segura_ate = 0
-			_prox_decisao = _t + 10
+			if nivel >= 2 and not p2.no_chao and dist > PERTO * 2.5 and randf() < 0.15:
+				_fila.append({"n": 9, "ticks": 3, "botao": ""})
+			else:
+				dir = Vector2(frente, 0.0)
+				_segura_ate = 0
+				_prox_decisao = _t + 10
 		elif nivel >= 4 and randf() < 0.2:
 			raw["ESQ"] = true
 	elif dist < PERTO * 0.55 and randf() < 0.25:
