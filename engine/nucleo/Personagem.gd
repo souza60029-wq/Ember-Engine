@@ -1254,7 +1254,10 @@ func _cur_passo() -> void:
 	var parar: bool = k >= 0 and _parar_ok(trechos[k]["parar"])
 	var prox: int = Formato.proximo_frame(_cur_i, frames.size(), trechos, _cur_est, parar, _cur_forcar)
 	_cur_t = 0
-	if prox < 0:
+	if prox < 0 and bool(m.get("loop_tudo", false)) and not _cur_forcar:
+		_cur_est = {"pass": {}, "dir": {}}   # "Repete tudo": volta ao primeiro quadro, com as repetições de novo
+		_cur_i = 0
+	elif prox < 0:
 		_cur_fim = true
 	else:
 		_cur_i = prox
@@ -1297,7 +1300,27 @@ func _parar_ok(lista: Array) -> bool:
 			"acertou":
 				if golpe_acertou:
 					return true
+			"antes_de_pousar":
+				# Solta N ticks ANTES de tocar o chão (ou já no chão): a animação de ataque não termina "dura" no chão.
+				if not no_chao or _ticks_para_pousar() <= v.to_int():
+					return true
 	return false
+
+
+# Quantos ticks faltam para o personagem tocar o chão (0 = já está no chão). Usa a mesma física de _aplicar_fisica.
+func _ticks_para_pousar() -> int:
+	if not no_chao:
+		return 0
+	if not _pulo_curva.is_empty() and _pulo_ticks > 0:
+		return maxi(_pulo_ticks - ar_tempo, 0)
+	var y: float = pos.y
+	var vy: float = vel.y
+	for n in range(1, 400):
+		vy += _grav * DT
+		y += vy * DT
+		if y >= CHAO_Y:
+			return n
+	return 400
 
 
 # Há um movimento com fases em andamento que não aceita ser quebrado por este golpe (nao_quebra)?

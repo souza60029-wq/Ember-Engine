@@ -491,7 +491,7 @@ static func _lista_parar(v: Variant) -> Array:
 	var parar: Array = []
 	if typeof(v) == TYPE_ARRAY:
 		for c in v:
-			if typeof(c) == TYPE_DICTIONARY and ["analogico_igual", "analogico_diferente", "botao_apertado", "botao_solto", "colisao", "acertou", "estado"].has(str(c.get("k", ""))):
+			if typeof(c) == TYPE_DICTIONARY and ["analogico_igual", "analogico_diferente", "botao_apertado", "botao_solto", "colisao", "acertou", "estado", "antes_de_pousar"].has(str(c.get("k", ""))):
 				parar.append({"k": str(c["k"]), "valor": str(c.get("valor", ""))})
 	return parar
 
@@ -733,7 +733,8 @@ static func _move(nome: String, m: Dictionary, arquivos: Dictionary, tamanhos: D
 			if solta < 0 and str(t2["k"]) == "solta":
 				solta = int(fr2["i"])
 	# Repetições (trechos), travar_em e loop infinito. Sem esses campos: padrão do formato (EM_CICLO).
-	var tem_rep: bool = m.has("trechos") or m.has("travar_em") or m.has("repeticao")
+	var loop_tudo: bool = bool(m.get("loop_tudo", false))
+	var tem_rep: bool = m.has("trechos") or m.has("travar_em") or m.has("repeticao") or loop_tudo
 	var trechos: Array = _trechos(m.get("trechos", []), mapa)
 	var dinamico: bool = false
 	for tr in trechos:
@@ -748,7 +749,10 @@ static func _move(nome: String, m: Dictionary, arquivos: Dictionary, tamanhos: D
 			nao_quebra.append(str(nq))
 	var linha: Dictionary = {"cron": cron, "loop": []}
 	if tem_rep:
-		linha = _linha_do_tempo(frames, trechos, int(mapa.get(int(m.get("travar_em", -1)), -1)))
+		linha = _linha_do_tempo(frames, trechos, -1 if loop_tudo else int(mapa.get(int(m.get("travar_em", -1)), -1)))
+		if loop_tudo and (linha["loop"] as Array).is_empty() and not (linha["cron"] as Array).is_empty():
+			# "Repete tudo": a animação inteira (com as repetições de dentro) volta ao começo para sempre.
+			linha = {"cron": [], "loop": linha["cron"]}
 	var props: Array = Formato._props(m.get("props", []))
 	var dano: float = clampf(float(m.get("dano", -1.0)), -1.0, 100.0)
 	return {
@@ -760,6 +764,7 @@ static func _move(nome: String, m: Dictionary, arquivos: Dictionary, tamanhos: D
 		"cron": linha["cron"],
 		"cron_loop": linha["loop"],
 		"usa_trechos": tem_rep,
+		"loop_tudo": loop_tudo,
 		"trava": str(m.get("repeticao", "")) == "trava" or m.has("travar_em"),
 		"trava_solta": _lista_parar(m.get("trava_solta", [])),   # ao fim, fica no último quadro (golpe no ar: até pousar)
 		"trechos": trechos,

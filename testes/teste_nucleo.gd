@@ -41,6 +41,7 @@ func _init() -> void:
 	_testar_update_treino()
 	_testar_recovery_curva_desloc()
 	_testar_audio_pins_geral()
+	_testar_patch29()
 	_testar_ponte_rust()
 	print("Resultado: %d ok, %d falha(s)" % [passou, falhas])
 	quit(1 if falhas > 0 else 0)
@@ -929,6 +930,30 @@ func _testar_audio_pins_geral() -> void:
 	var pins := EmberForge._pins_curva([[0.0, 0.0, 0], [0.5, 1.0, 3], [0.25, 0.7, 2], [1.0, 0.0, 0]])
 	_checar("pins: só pontos com quadro, em ordem", pins.size() == 2 and pins[0]["i"] == 1 and pins[1]["i"] == 2 and float(pins[0]["t"]) < float(pins[1]["t"]))
 	_checar("pins: curva sem 3º valor = vazio", EmberForge._pins_curva([[0.0, 0.0], [1.0, 0.0]]).is_empty())
+
+
+func _testar_patch29() -> void:
+	print("PATCH29: loop integral e liberação antes do pouso")
+	var move := {
+		"frames": [
+			{"i": 0, "ticks": 2, "camadas": {"personagem": {"sprite": "a"}, "boxes": {}}},
+			{"i": 1, "ticks": 3, "camadas": {"personagem": {"sprite": "b"}, "boxes": {}}},
+		],
+		"loop_tudo": true,
+		"sem_bordas": true,
+	}
+	var parsed: Dictionary = EmberForge._move("custom", move, {"a": "a.png", "b": "b.png"},
+		{"a": Vector2i(8, 8), "b": Vector2i(8, 8)}, false, {"a": 0, "b": 0})
+	_checar("loop_tudo: sequência inteira vira loop e mantém ticks", parsed["cron"].is_empty() and parsed["cron_loop"] == [0, 0, 1, 1, 1] and parsed["loop_tudo"])
+	var p = Personagem.new()
+	p.no_chao = true
+	p._pulo_curva = [[0.0, 0.0], [1.0, 0.0]]
+	p._pulo_ticks = 10
+	p.ar_tempo = 7
+	_checar("antes_de_pousar: solta a 3 ticks com limite de 4", p._parar_ok([{"k": "antes_de_pousar", "valor": "4"}]))
+	_checar("antes_de_pousar: não solta antes do limite", not p._parar_ok([{"k": "antes_de_pousar", "valor": "2"}]))
+	p.no_chao = false
+	_checar("antes_de_pousar: solta imediatamente quando já pousou", p._parar_ok([{"k": "antes_de_pousar", "valor": "4"}]))
 
 
 func _testar_ponte_rust() -> void:
