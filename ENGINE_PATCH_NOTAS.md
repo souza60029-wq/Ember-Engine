@@ -1,3 +1,33 @@
+# Patch da Engine 0.14.7 — wall termina em levantar; levantar e animação de hit escolhíveis na Forge
+
+Não foi compilado nem rodado (sem Godot aqui): só revisão manual.
+
+## Arquivos mexidos
+- `engine/nucleo/Personagem.gd`, `engine/formato/Formato.gd`
+
+## Wall
+1. Voo até a parede com `rebatido_parede` (ou a animação de hit escolhida na Forge).
+2. Ao bater, toca `caindo_imposing` e desce até o chão. A gravidade da descida é calculada para que ele chegue ao chão exatamente no último tick da animação `caindo_imposing`.
+3. No chão, sem ficar preso: toca o levantar escolhido na Forge. Sem escolha, o da queda (`levantando_frente`; `levantando_costas` se caiu de costas). `config.queda.parede` não é mais usado pelo wall.
+
+## Campos novos nas propriedades wall, ricochete, queda e no_recovery
+- `levantar`: `"frente"` ou `"costas"`. Vale para qualquer golpe de queda, não só o wall.
+- `anim_hit`: animação que quem cai faz no lugar da do próprio hit (no wall, é a do voo até a parede; ao bater continua `caindo_imposing`). Vazio = como antes.
+
+# Patch da Engine 0.14.6 — wall em fases: voo, bate, desce, imposing
+
+Não foi compilado nem rodado (sem Godot aqui): só revisão manual.
+
+## Arquivos mexidos
+- `engine/nucleo/Personagem.gd`
+
+## Como o wall funciona agora
+1. **Voo** (`_wall_fase` 0): toca `rebatido_parede` desde o primeiro sprite, nos ticks de cada um. Sobe em direção ao último limite da sala e chega ao ponto mais alto exatamente ao bater. A duração é a da velocidade (`config.queda.parede_vel`) mas nunca menor que os ticks da animação `rebatido_parede` (nem 8). Perto da parede o voo não encurta mais.
+2. **Bateu** (`_bater_na_parede`): encosta na parede, para no ar e só então começa a cair, reto, com a gravidade normal. `parar_se colisao parede` vale só a partir daqui. Ricochete volta rebatido ao bater, como antes.
+3. **No chão** (fase 2): toca `caindo_imposing` (de joelhos) do primeiro sprite, e fica preso `config.queda.parede` ticks (padrão 150) contados do pouso, depois levanta.
+- A altura do voo é `config.queda.parede_alt` (0 = 90 px).
+- Sem `caindo_imposing` no personagem, cai no fallback de `caindo_frente`.
+
 # Patch da Engine 0.14.5 — wall e ricochete vão até o limite da sala
 
 Não foi compilado nem rodado (sem Godot aqui): só revisão manual.

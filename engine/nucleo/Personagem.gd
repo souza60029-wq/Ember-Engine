@@ -154,6 +154,10 @@ var _imposing: bool = false
 var _wall: bool = false             # golpe com a prop wall: animação rebatido_parede
 var _ricochete: bool = false        # vai bater na parede e voltar
 var _ricochete_volta: bool = false  # já está voltando: animação rebatido
+var _wall_fase: int = 0             # wall: 0 = voando até a parede, 1 = descendo pela parede, 2 = já no chão (animação imposing)
+var _wall_dir: float = 1.0          # lado da parede (+1 direita, -1 esquerda)
+var _wall_tc: int = 0               # ticks de voo até bater na parede
+var _wall_t0: int = 0               # `tempo` em que começou a animação da fase atual
 var _wall_prox: float = 0.0         # 0 a 1: quão perto da parede estava (altura da volta do ricochete)
 var _queda_tras: bool = false
 # Cursor de animação dos moves com "parar_se" (andando_*, correndo...): anda frame a frame lendo o analógico.
@@ -222,6 +226,9 @@ var _trv_nome: String = ""           # move cuja trava de movimento está valend
 var _trv_t: int = 0                  # ticks desde que esse move começou
 var _custo_pend: Dictionary = {}     # custo de barra que só é cobrado se o golpe acertar: {golpe, valor}
 var _levanta_costas: bool = false    # caiu de costas: levanta com levantando_costas
+var _lev_forca: String = ""         # levantar escolhido na Forge no golpe de queda: "frente", "costas" ou "" (padrão)
+var _lev_da_parede: bool = false     # levantando depois de cair pela parede: o limite da sala segura, não a câmera
+var _anim_hit: String = ""           # animação de hit escolhida na Forge para quem cai por este golpe ("" = a do próprio hit)
 var _recuo_t: int = 0          # ticks de recuo que faltam (ao acertar / ao bloquear)
 var _recuo_vx: float = 0.0     # velocidade do recuo (px/s, já com escala e direção)
 var _cadeia: int = 0
@@ -329,7 +336,11 @@ func nome_move() -> String:
 			return "hit_" + reacao_nivel
 		Estado.CAIDO, Estado.KO:
 			if _wall:
-				return "rebatido_parede"
+				if _wall_fase >= 1:
+					return "caindo_imposing"   # bateu na parede: desce até o chão de joelhos
+				return _anim_hit if _anim_hit != "" else "rebatido_parede"
+			if _anim_hit != "" and not _ricochete_volta:
+				return _anim_hit
 			if _ricochete_volta:
 				return "rebatido"
 			if _queda_tras:
@@ -498,6 +509,8 @@ func _indice_forge(m: Dictionary, nome_f: String = "") -> int:
 		if _pulo_ticks > 0 and n > 0:
 			var n_ar: int = _n_ar(m)
 			t = mini(int(float(ar_tempo) / float(_pulo_ticks) * float(n_ar)), n_ar - 1)
+	elif _wall and estado == Estado.CAIDO:
+		t = tempo - _wall_t0   # wall: cada fase (voo/queda e imposing) toca os sprites desde o primeiro, nos ticks de cada um
 	elif bool(m.get("usa_trechos", false)):
 		t = _anim_t
 	else:
@@ -1127,6 +1140,8 @@ func _prox_pronto(f: Dictionary) -> bool:
 
 # Parede = borda visível da câmera (limitada ao cenário).
 func na_parede() -> bool:
+	if _wall and estado == Estado.CAIDO:
+		return _wall_fase >= 1   # no voo do wall, "colidiu com a parede" só vale quando bateu nela de verdade
 	return pos.x <= maxf(parede_esq, LIMITE_ESQ) + 1.0 or pos.x >= minf(parede_dir, LIMITE_DIR) - 1.0
 
 
@@ -1181,6 +1196,7 @@ func _limpar_reacoes() -> void:
 	_stun = false
 	_imposing = false
 	_wall = false
+	_wall_fase = 0
 	_roll_back = false
 	_ricochete = false
 	_ricochete_volta = false
@@ -2169,19 +2185,27 @@ func _processar_caido(apertados: Dictionary) -> void:
 	if not _modo_arquivo and caido_recuperavel and apertados.get("ESQ", false) and barra.valor >= CUSTO_LEVANTAR:
 		barra.gastar(CUSTO_LEVANTAR)
 		_limpar_reacoes()
-		_levanta_costas = costas_agora
+		_levanta_costas = costas_agora if _lev_forca == "" else (_lev_forca == "costas")
+		_anim_hit = ""
 		estado = Estado.LEVANTANDO
 		tempo = 0
 		duracao = ESQUIVA_FRAMES
 		vel.x = 0.0
 		return
 	if tempo >= duracao and not arremessado:
-		_limpar_reacoes()
-		_levanta_costas = costas_agora
-		estado = Estado.LEVANTANDO
-		tempo = 0
-		duracao = _t_levantando()
-		vel.x = 0.0
+		_iniciar_levantar(costas_agora)
+
+
+# Começa a animação de levantar. O levantar escolhido na Forge (frente/costas) vale; sem escolha, o da queda.
+func _iniciar_levantar(costas_agora: bool = false) -> void:
+	_limpar_reacoes()
+	_lev_da_parede = false
+	_levanta_costas = costas_agora if _lev_forca == "" else (_lev_forca == "costas")
+	_anim_hit = ""
+	estado = Estado.LEVANTANDO
+	tempo = 0
+	duracao = _t_levantando()
+	vel.x = 0.0
 
 
 func _processar_golpeado() -> void:
@@ -2369,6 +2393,8 @@ func receber_acerto(g: Dictionary, dano: float) -> void:
 	reacao_nivel = str(g.get("nivel", "mid"))
 	var era_caido: bool = estado == Estado.CAIDO
 	_limpar_reacoes()
+	_lev_forca = ""
+	_anim_hit = ""
 	_pendente = {}
 	_manter = ""
 	vida = maxf(0.0, vida - dano)
@@ -2403,13 +2429,18 @@ func receber_acerto(g: Dictionary, dano: float) -> void:
 		for p in g.get("props", []):
 			if str(p["k"]) == "queda" and str(p["estagio"]) == "tras":
 				_queda_tras = true
+			if ["wall", "ricochete", "queda", "no_recovery"].has(str(p["k"])):
+				# Escolhas da Forge: animação de hit de quem cai e qual levantar toca no fim.
+				if _lev_forca == "" and str(p.get("levantar", "")) != "":
+					_lev_forca = str(p["levantar"])
+				if _anim_hit == "" and str(p.get("anim_hit", "")) != "":
+					_anim_hit = str(p["anim_hit"])
 		vel.x = 0.0 if era_caido else _empurrao_base() * 120.0
 		if parede:
 			var dir: float = _direcao_para_longe()
 			# Wall/ricochete vão até o ÚLTIMO limite da sala, não até a borda da câmera.
 			var pe2: float = LIMITE_ESQ
 			var pd2: float = LIMITE_DIR
-			var alvo: float = pd2 + 40.0 if dir > 0.0 else pe2 - 40.0
 			_wall = true
 			duracao = _t_parede()
 			_ricochete = _tem_prop(g, "ricochete")
@@ -2418,10 +2449,15 @@ func receber_acerto(g: Dictionary, dano: float) -> void:
 			var qw: Dictionary = _cfg("queda")
 			var vel_w: float = float(qw.get("parede_vel", 0)) if not qw.is_empty() else 0.0
 			var alt_w: float = float(qw.get("parede_alt", 0)) if not qw.is_empty() else 0.0
-			var frames_w: int = ARREMESSO_FRAMES
-			if vel_w > 0.0:
-				frames_w = clampi(roundi(absf(alvo - pos.x) / (vel_w * DT)), 4, 180)
-			_lancar_arco(alvo, frames_w, alt_w if alt_w > 0.0 else -1.0)
+			var dist_w: float = absf((pd2 if dir > 0.0 else pe2) - pos.x)
+			var tc: int = roundi(dist_w / (vel_w * DT)) if vel_w > 0.0 else ARREMESSO_FRAMES
+			# O voo dura pelo menos os ticks da animação de arremesso (rebatido_parede): nenhum sprite é pulado, nem colado na parede.
+			tc = maxi(maxi(tc, _ticks_anim("rebatido_parede")), 8)
+			_wall_fase = 0
+			_wall_dir = dir
+			_wall_t0 = tempo
+			_wall_tc = tc
+			_lancar_voo_parede(pd2 if dir > 0.0 else pe2, tc, alt_w if alt_w > 0.0 else 90.0)
 		elif blowoff:
 			_arremessar()
 		elif not hit.is_empty():
@@ -2489,6 +2525,48 @@ func _lancar_arco(alvo_x: float, frames: int, altura: float = -1.0) -> void:
 	no_chao = true
 	vel.x = (alvo_x - pos.x) / t_ar
 	vel.y = -_grav * DT * float(frames + 1) * 0.5
+
+
+# Ticks da animação `nome` do personagem (0 se não existe ou é dinâmica).
+func _ticks_anim(nome: String) -> int:
+	if forge.is_empty():
+		return 0
+	var m: Dictionary = move_resolvido(nome)
+	if m.is_empty() or bool(m.get("dinamico", false)):
+		return 0
+	return (m["cron"] as Array).size()
+
+
+# Voo do wall: sobe em direção à parede e chega no ponto mais alto EXATAMENTE ao bater nela (em `frames` ticks).
+# Só depois de bater é que começa a descer (_bater_na_parede).
+func _lancar_voo_parede(parede_x: float, frames: int, altura: float) -> void:
+	var t_ar: float = float(frames) * DT
+	_grav = 2.0 * altura / (t_ar * t_ar)
+	arremessado = true
+	_pulo_curva = []
+	_pulo_pins = []
+	_pouso_t = 0
+	no_chao = true
+	ar_tempo = 0
+	vel.x = (parede_x - pos.x) / t_ar
+	vel.y = -_grav * t_ar
+
+
+# Bateu na parede: encosta nela, para no ar e passa a cair reto pela parede com a gravidade normal.
+func _bater_na_parede() -> void:
+	_wall_fase = 1
+	_wall_t0 = tempo
+	pos.x = LIMITE_DIR if _wall_dir > 0.0 else LIMITE_ESQ
+	vel = Vector2.ZERO
+	_grav = GRAVIDADE
+	# A descida dura exatamente a animação caindo_imposing: ele chega ao chão no último sprite dela.
+	var n_imp: int = _ticks_anim("caindo_imposing")
+	var h: float = CHAO_Y - pos.y
+	if n_imp > 0 and h > 1.0 and not _ricochete:
+		# queda por passos de 1 tick (vel += g*DT; pos += vel*DT): n ticks percorrem g*DT²*n*(n+1)/2
+		_grav = 2.0 * h / (DT * DT * float(n_imp) * float(n_imp + 1))
+	if _ricochete:
+		_ricochete_para_oponente()
 
 
 # Ricochete: bateu na parede e volta rebatido para o oponente. Quanto mais perto da parede estava, mais alto
@@ -2579,6 +2657,8 @@ func _aplicar_fisica() -> void:
 			pos.y = CHAO_Y   # acabou o deslocamento Y: volta ao chão
 			_dy_acum = 0.0
 	_dy_tick = false
+	if _wall and _wall_fase == 0 and estado == Estado.CAIDO and ar_tempo >= _wall_tc:
+		_bater_na_parede()
 	if pos.y >= CHAO_Y:
 		pos.y = CHAO_Y
 		if no_chao:
@@ -2591,7 +2671,11 @@ func _aplicar_fisica() -> void:
 			if arremessado:
 				arremessado = false
 				vel.x = 0.0
-				if _ricochete:
+				if _wall and _wall_fase == 1:
+					# Chegou ao chão ao fim do caindo_imposing: toca o levantar escolhido na Forge.
+					_iniciar_levantar()
+					_lev_da_parede = true
+				elif _ricochete:
 					_ricochete_para_oponente()
 			# Pouso: deslize horizontal do pulo ou do ataque aéreo para no chão.
 			if estado == Estado.PULANDO or estado == Estado.ATACANDO:
@@ -2602,7 +2686,9 @@ func _aplicar_fisica() -> void:
 			elif estado == Estado.ATACANDO:
 				_pulo_espera = _intervalo_do_pulo()   # golpe aéreo também conta: pousou, espera o intervalo
 			_pulo_atual = ""   # só depois do pouso: ele precisa saber qual pulo acabou (intervalo e recovery)
-	if _wall and (estado == Estado.CAIDO or estado == Estado.KO):
+	if estado != Estado.LEVANTANDO:
+		_lev_da_parede = false
+	if (_wall and (estado == Estado.CAIDO or estado == Estado.KO)) or _lev_da_parede:
 		pos.x = clampf(pos.x, LIMITE_ESQ, LIMITE_DIR)   # voo de wall/ricochete: só o limite da sala segura, não a câmera
 	else:
 		pos.x = clampf(pos.x, maxf(parede_esq, LIMITE_ESQ), minf(parede_dir, LIMITE_DIR))

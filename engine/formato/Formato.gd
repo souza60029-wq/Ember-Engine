@@ -188,6 +188,8 @@ static func curva_valor(curva: Array, u: float) -> float:
 
 const VERSOES := ["unica", "fraca", "forte"]
 const PROPS_VALIDAS := ["wall", "ricochete", "stun", "imposing", "no_recovery", "queda"]
+# Animações que a Forge deixa escolher como "hit" de quem cai.
+const ANIMS_HIT := ["hit_overhead", "hit_mid", "hit_low", "caindo_frente", "caindo_tras", "caindo_imposing", "caindo_rolando", "rebatido_parede", "rebatido", "stun"]
 
 
 # Comando de um move: {seq: [1-9], botao, janela (ticks), tol (ticks)}. Vazio = a engine decide.
@@ -239,7 +241,11 @@ static func _props(v) -> Array:
 		return r
 	for p in v:
 		if typeof(p) == TYPE_DICTIONARY and PROPS_VALIDAS.has(str(p.get("k", ""))):
-			r.append({"k": str(p["k"]), "estagio": "tras" if str(p.get("estagio", "frente")) == "tras" else "frente"})
+			var lev: String = str(p.get("levantar", ""))
+			var ah: String = str(p.get("anim_hit", ""))
+			r.append({"k": str(p["k"]), "estagio": "tras" if str(p.get("estagio", "frente")) == "tras" else "frente",
+				"levantar": lev if ["frente", "costas"].has(lev) else "",
+				"anim_hit": ah if ANIMS_HIT.has(ah) else ""})
 	return r
 
 
