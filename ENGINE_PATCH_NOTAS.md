@@ -1,3 +1,25 @@
+# Patch da Engine 0.14.5 — wall e ricochete vão até o limite da sala
+
+Não foi compilado nem rodado (sem Godot aqui): só revisão manual.
+
+## Arquivos mexidos
+- `engine/nucleo/Personagem.gd`: no acerto com prop `wall`/`ricochete`, o alvo do voo é `LIMITE_ESQ`/`LIMITE_DIR` (±40), não mais a borda visível da câmera; em `_aplicar_fisica`, enquanto `_wall` e caído, o clamp de posição usa só os limites da sala.
+
+## Por quê
+Antes o alvo e o clamp usavam `parede_esq/parede_dir`, que são as bordas da câmera (atualizadas todo tick pela Luta). Quem tomava o golpe parava na borda da tela, mesmo com a sala continuando.
+
+# Patch da Engine 0.14.4 — "Repete tudo" e "Solta antes de pousar"
+
+Não foi compilado nem rodado (sem Godot aqui): só revisão manual.
+
+## Arquivos mexidos
+- `engine/formato/EmberForge.gd`: campo do move `loop_tudo` (bool) e condição `antes_de_pousar` na lista de condições (`_lista_parar`).
+- `engine/nucleo/Personagem.gd`: `_parar_ok` ganhou `antes_de_pousar`; novo `_ticks_para_pousar()`; `_cur_passo` volta ao quadro 1 quando `loop_tudo`.
+
+## Regras
+- `loop_tudo: true`: a animação inteira, já com as repetições de dentro (trechos), recomeça do quadro 1 para sempre. Só para quando o estado muda. Antes, um trecho "1 a último, para sempre" por cima de outro trecho não repetia as repetições de dentro.
+- Condição `{k: "antes_de_pousar", valor: "N"}`: verdadeira quando faltam N ticks ou menos para tocar o chão (ou já está no chão). Serve em "Ao chegar no fim: Trava" de golpe no ar: o sprite de ataque solta antes de cair "duro" no chão. Pulo com curva usa os ticks que restam da curva; pulo balístico simula a mesma física.
+
 # Patch da Engine — integração com a Forge (deslocamento, sem_bordas, agarrão)
 
 Não foi compilado nem rodado (sem Godot aqui): só revisão manual + conferência de parênteses/colchetes.

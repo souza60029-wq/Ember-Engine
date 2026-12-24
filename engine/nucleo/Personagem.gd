@@ -2406,8 +2406,9 @@ func receber_acerto(g: Dictionary, dano: float) -> void:
 		vel.x = 0.0 if era_caido else _empurrao_base() * 120.0
 		if parede:
 			var dir: float = _direcao_para_longe()
-			var pe2: float = maxf(parede_esq, LIMITE_ESQ)
-			var pd2: float = minf(parede_dir, LIMITE_DIR)
+			# Wall/ricochete vão até o ÚLTIMO limite da sala, não até a borda da câmera.
+			var pe2: float = LIMITE_ESQ
+			var pd2: float = LIMITE_DIR
 			var alvo: float = pd2 + 40.0 if dir > 0.0 else pe2 - 40.0
 			_wall = true
 			duracao = _t_parede()
@@ -2601,7 +2602,10 @@ func _aplicar_fisica() -> void:
 			elif estado == Estado.ATACANDO:
 				_pulo_espera = _intervalo_do_pulo()   # golpe aéreo também conta: pousou, espera o intervalo
 			_pulo_atual = ""   # só depois do pouso: ele precisa saber qual pulo acabou (intervalo e recovery)
-	pos.x = clampf(pos.x, maxf(parede_esq, LIMITE_ESQ), minf(parede_dir, LIMITE_DIR))
+	if _wall and (estado == Estado.CAIDO or estado == Estado.KO):
+		pos.x = clampf(pos.x, LIMITE_ESQ, LIMITE_DIR)   # voo de wall/ricochete: só o limite da sala segura, não a câmera
+	else:
+		pos.x = clampf(pos.x, maxf(parede_esq, LIMITE_ESQ), minf(parede_dir, LIMITE_DIR))
 
 
 func nome_estado() -> String:

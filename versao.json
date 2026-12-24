@@ -1,9 +1,9 @@
 {
- "versao": "0.14.4",
+ "versao": "0.14.5",
  "repositorio": "souza60029-wq/Ember-Engine",
  "branch": "main",
  "notas": [
-  "Repete tudo (loop_tudo) e solta antes de pousar"
+  "Wall e ricochete vão até o limite da sala"
  ],
  "arquivos": {
   "engine/atualizacao/Atualizador.gd": "c4a33a8b355fea039635a86a5d598f1c0d44d68bac3e059e89721fa484f5e616",
@@ -36,7 +36,7 @@
   "engine/nucleo/Fonte.gd": "b0f40cb5bb1419df66e27a52b856ea4949df8f6329a619d9340b4b1f739917d9",
   "engine/nucleo/Glifos.gd": "a11be6fbdc4d75b9cd25be2e02441f7345778d0db845cbb32f23578b11cfa39c",
   "engine/nucleo/Nucleo.gd": "e8b77b70992aadd2d13dc31a3cdbcc1a85746bdeda1ddebeec5dd498d67e83bd",
-  "engine/nucleo/Personagem.gd": "c83ebeb31cc7d3ba7f8218bcebfdfe378eec81557b8776eddaf5d1037fd4880c",
+  "engine/nucleo/Personagem.gd": "688597e8364116d595dca2a2ad992c5e94c0d6e4a9906bf8589d2ee5e660c293",
   "engine/nucleo/Seletor.gd": "dee99e45a2f0625d2d7e71eae13cdd9b10491e25f0ed3214bfef77758e586848",
   "engine/nucleo/Sprites.gd": "eb957945341e7e828518e40347678fb490b6f5f2b77df77f636053448764be87",
   "engine/selecao/Selecao.gd": "f421d613c069fcd7ccce19c6af71bdae5eec5a36facbe36eae4b264d2e829833",
