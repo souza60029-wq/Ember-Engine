@@ -261,9 +261,7 @@ static func _props(v) -> Array:
 			var ah: String = str(p.get("anim_hit", ""))
 			r.append({"k": str(p["k"]), "estagio": "tras" if str(p.get("estagio", "frente")) == "tras" else "frente",
 				"levantar": lev if ["frente", "costas"].has(lev) else "",
-				"anim_hit": ah if ANIMS_HIT.has(ah) else "",
-				"voo": clampi(int(p.get("voo", 0)), 0, 600), "grudado": clampi(int(p.get("grudado", 0)), 0, 900),
-				"descida": clampi(int(p.get("descida", 0)), 0, 600)})
+				"anim_hit": ah if ANIMS_HIT.has(ah) else ""})
 	return r
 
 

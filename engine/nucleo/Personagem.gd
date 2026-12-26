@@ -156,7 +156,7 @@ var _ricochete: bool = false        # vai bater na parede e voltar
 var _ricochete_volta: bool = false  # já está voltando: animação rebatido
 var _wall_fase: int = 0             # wall: 0 = voando até a parede, 1 = grudado nela (último sprite), 2 = caindo até o chão (caindo_indefeso)
 var _wall_grudado: int = 0          # ticks grudado na parede, no último sprite do arremesso
-var _wall_desc: int = 0             # ticks da descida até o chão (0 = os ticks da animação caindo_indefeso)
+var _wall_desc: int = 0             # velocidade de descida (px/s); 0 = os ticks da animação caindo_indefeso
 var _wall_dir: float = 1.0          # lado da parede (+1 direita, -1 esquerda)
 var _wall_tc: int = 0               # ticks de voo até bater na parede
 var _wall_t0: int = 0               # `tempo` em que começou a animação da fase atual
@@ -2470,19 +2470,9 @@ func receber_acerto(g: Dictionary, dano: float) -> void:
 			var vel_w: float = float(qw.get("parede_vel", 0)) if not qw.is_empty() else 0.0
 			var alt_w: float = float(qw.get("parede_alt", 0)) if not qw.is_empty() else 0.0
 			var dist_w: float = absf((pd2 if dir > 0.0 else pe2) - pos.x)
-			var tc: int = roundi(dist_w / (vel_w * DT)) if vel_w > 0.0 else ARREMESSO_FRAMES
-			# Sem tempo escolhido na Forge, o voo dura pelo menos os ticks da animação de arremesso (nenhum sprite é pulado).
-			tc = maxi(maxi(tc, _ticks_anim("arremessado_parede")), 8)
+			var tc: int = maxi(roundi(dist_w / (vel_w * DT)), 2) if vel_w > 0.0 else maxi(maxi(ARREMESSO_FRAMES, _ticks_anim("arremessado_parede")), 8)
 			_wall_grudado = _t_parede()
-			_wall_desc = 0
-			for pw in g.get("props", []):
-				if ["wall", "ricochete"].has(str(pw["k"])):
-					if int(pw.get("voo", 0)) > 0:
-						tc = maxi(int(pw["voo"]), 2)   # ticks até a parede escolhidos na Forge
-					if int(pw.get("grudado", 0)) > 0:
-						_wall_grudado = int(pw["grudado"])
-					if int(pw.get("descida", 0)) > 0:
-						_wall_desc = int(pw["descida"])
+			_wall_desc = int(qw.get("parede_desc", 0)) if not qw.is_empty() else 0
 			_wall_fase = 0
 			_wall_dir = dir
 			_wall_t0 = tempo
@@ -2595,17 +2585,21 @@ func _bater_na_parede() -> void:
 		_ricochete_para_oponente()
 
 
-# Acabou o tempo grudado: toca caindo_indefeso e desce até o chão. A descida dura o tempo escolhido na Forge
-# (sem escolha: os ticks da animação caindo_indefeso, então ele chega ao chão no último sprite dela).
+# Acabou o tempo grudado: toca caindo_indefeso e desce até o chão. parede_desc > 0 é velocidade constante em px/s;
+# 0 usa os ticks da animação caindo_indefeso e chega ao chão no último sprite dela.
 func _comecar_descida() -> void:
 	_wall_fase = 2
 	_wall_t0 = tempo
-	_grav = GRAVIDADE
-	var n_d: int = _wall_desc if _wall_desc > 0 else _ticks_anim("caindo_indefeso")
-	var h: float = CHAO_Y - pos.y
-	if n_d > 0 and h > 1.0:
-		# queda por passos de 1 tick (vel += g*DT; pos += vel*DT): n ticks percorrem g*DT²*n*(n+1)/2
-		_grav = 2.0 * h / (DT * DT * float(n_d) * float(n_d + 1))
+	if _wall_desc > 0:
+		_grav = 0.0
+		vel.y = float(_wall_desc)
+	else:
+		_grav = GRAVIDADE
+		var n_d: int = _ticks_anim("caindo_indefeso")
+		var h: float = CHAO_Y - pos.y
+		if n_d > 0 and h > 1.0:
+			# queda por passos de 1 tick (vel += g*DT; pos += vel*DT): n ticks percorrem g*DT²*n*(n+1)/2
+			_grav = 2.0 * h / (DT * DT * float(n_d) * float(n_d + 1))
 
 
 # Ricochete: bateu na parede e volta rebatido para o oponente. Quanto mais perto da parede estava, mais alto

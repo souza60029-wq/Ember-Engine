@@ -13,7 +13,7 @@ const TAMANHO: float = 1.25
 # Cada px do sprite vindo da Forge vira ESCALA_SPRITES px na tela, para TODOS os personagens importados
 # (desenho + boxes). Maior = sprites maiores. Cada personagem já tem seu tamanho em px na Forge; este
 # número só multiplica. Não mexe em pulo, andar, corrida, esquiva, deslocamento nem empurrão.
-const ESCALA_SPRITES: float = 2.38
+const ESCALA_SPRITES: float = 2.737
 const ESCALA_PIXEL: float = ESCALA_SPRITES                  # nome usado pelo resto do código
 # Física dos px do arquivo (distâncias, pulos, velocidades, recuos): NÃO é o tamanho do sprite.
 const ALTURA_PADRAO_PX: float = 112.0                         # altura de folha padrão da Forge (64x112)
@@ -37,9 +37,9 @@ const VEL_ANDAR: float = 400.0 * TAMANHO
 
 # Cenário: a sala de treino tem 960x180 por parte, ampliada 3x (2880 x 540). O pé dos lutadores fica em
 # CHAO_Y. >>> ALTURA DO CHÃO: mude CHAO_Y abaixo. Número MAIOR = personagens mais embaixo na tela
-# (540 = no limite da borda de baixo). Era 498, agora 528.
+# (540 = no limite da borda de baixo). Era 528; subido 10% (528 x 0.9 ≈ 475).
 const LARGURA_CENARIO: float = 2880.0
-const CHAO_Y: float = 528.0
+const CHAO_Y: float = 475.0
 const LIMITE_ESQ: float = 200.0
 const LIMITE_DIR: float = 2680.0
 const ZONA_PAREDE: float = 400.0   # a menos disso da parede o Blow Off arremessa contra ela
@@ -52,9 +52,10 @@ const ZOOM_MAX: float = 1.12       # perto: aproxima
 const CAM_ALT_K: float = 0.9       # quanto o zoom abre quando alguém pula (maior = abre mais; 0 = não acompanha pulo)
 const CAM_MARGEM: float = 190.0    # folga de cada lado ao enquadrar os dois
 const CAM_POS_K: float = 7.0       # quão rápido a câmera segue (maior = mais rápido)
-const CAM_ZOOM_K: float = 2.5      # suavização do zoom parado
-const CAM_ZOOM_VEL: float = 0.012  # soma ao zoom: mais rápido quando se aproximam/afastam depressa
-const CAM_ZOOM_K_MAX: float = 9.0
+# Velocidade do zoom in/out: valores 50% maiores que antes.
+const CAM_ZOOM_K: float = 3.75     # suavização do zoom parado
+const CAM_ZOOM_VEL: float = 0.018  # soma ao zoom: mais rápido quando se aproximam/afastam depressa
+const CAM_ZOOM_K_MAX: float = 13.5
 const MARGEM_TELA: float = 110.0   # os lutadores não saem da tela: margem de cada lado
 
 # Blow Off e arremessos
@@ -120,4 +121,3 @@ const PROXIMO_TIMEOUT: int = 180
 # Pushbox: velocidade máxima (px por tick) com que as bordas laterais do corpo físico se movem quando o
 # quadro troca de caixa. Evita o corpo "teleportar" e empurrar/atravessar o oponente.
 const PUSH_VEL: float = 3.0
-

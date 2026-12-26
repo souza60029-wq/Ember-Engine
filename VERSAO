@@ -1,1 +1,3 @@
-0.14.8
+0.14.9
+Wall global: tempos nos Padrões; parede_vel e parede_desc em px/s até 30000. Configuração por golpe de voo/grudado/descida foi removida e valores antigos por golpe deixam de ser usados ao abrir/salvar.
+Apresentação global: escala dos sprites +15%, chão em Y=475 e resposta do zoom +50%.

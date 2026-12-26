@@ -1,3 +1,9 @@
+# Patch da Engine 0.14.9 — velocidades wall nos Padrões, escala +15%, chão e zoom
+
+O wall agora usa parâmetros globais dos Padrões: velocidade de ida até 30.000 px/s, tempo grudado e velocidade de descida até 30.000 px/s (0 = automático/tempo da animação). Os tempos por golpe `voo`, `grudado` e `descida` deixam de ser editáveis e usados.
+
+Apresentação global: sprites +15% (`ESCALA_SPRITES=2.737`), chão em Y=475 e resposta de zoom +50%.
+
 # Patch da Engine 0.14.8 — wall em 3 tempos, tempos de queda por animação, Light/Strong, sem Quick Blow Off
 
 Não foi compilado nem rodado (sem Godot aqui): só revisão manual.

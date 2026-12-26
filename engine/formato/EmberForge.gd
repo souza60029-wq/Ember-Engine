@@ -287,7 +287,8 @@ static func _config(v: Variant) -> Dictionary:
 		var q: Dictionary = c["queda"]
 		r["queda"] = {"caido": clampi(int(q.get("caido_ticks", 36)), 1, 600), "levantando": clampi(int(q.get("levantando_ticks", 18)), 1, 600),
 			"acertavel": clampi(int(q.get("acertavel_ticks", 90)), 0, 600), "parede": clampi(int(q.get("parede_ticks", 150)), 10, 900),
-			"parede_vel": clampi(int(q.get("parede_vel", 0)), 0, 3000), "parede_alt": clampi(int(q.get("parede_altura", 0)), 0, 800)}
+			"parede_vel": clampi(int(q.get("parede_vel", 0)), 0, 30000), "parede_alt": clampi(int(q.get("parede_altura", 0)), 0, 800),
+			"parede_desc": clampi(int(q.get("parede_desc", 0)), 0, 30000)}
 	if c.has("buffer_ticks"):
 		r["buffer"] = clampi(int(c["buffer_ticks"]), 0, 30)
 	if typeof(c.get("barra", null)) == TYPE_DICTIONARY:
