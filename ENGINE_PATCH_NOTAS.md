@@ -1,3 +1,7 @@
+# Patch da Engine 0.14.11 — chão 7% mais baixo
+
+`CHAO_Y` 475 → 512 (desceu ~7% de 528). Teste do chão atualizado (pés a 28 px da borda). Não foi compilado nem rodado.
+
 # Patch da Engine 0.14.10 — ponto da parede, fases por sprite nas quedas, sem adendos
 
 Não foi compilado nem rodado (sem Godot aqui): só revisão manual.

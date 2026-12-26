@@ -37,9 +37,9 @@ const VEL_ANDAR: float = 400.0 * TAMANHO
 
 # Cenário: a sala de treino tem 960x180 por parte, ampliada 3x (2880 x 540). O pé dos lutadores fica em
 # CHAO_Y. >>> ALTURA DO CHÃO: mude CHAO_Y abaixo. Número MAIOR = personagens mais embaixo na tela
-# (540 = no limite da borda de baixo). Era 528; subido 10% (528 x 0.9 ≈ 475).
+# (540 = no limite da borda de baixo). Era 528; subido 10% (475) e depois descido ~7% de 528 (+37) = 512.
 const LARGURA_CENARIO: float = 2880.0
-const CHAO_Y: float = 475.0
+const CHAO_Y: float = 512.0
 const LIMITE_ESQ: float = 200.0
 const LIMITE_DIR: float = 2680.0
 const ZONA_PAREDE: float = 400.0   # a menos disso da parede o Blow Off arremessa contra ela
