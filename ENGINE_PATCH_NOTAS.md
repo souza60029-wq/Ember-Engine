@@ -1,3 +1,14 @@
+# Patch da Engine 0.14.10 — ponto da parede, fases por sprite nas quedas, sem adendos
+
+Não foi compilado nem rodado (sem Godot aqui): só revisão manual.
+
+- Wall: voo em linha reta até a parede (`parede_vel`), altura do impacto em `parede_ponto` (0 = automático), tempo grudado (`parede_ticks`) e descida (`parede_desc`), tudo nos Padrões e independente do resto. No impacto aparece o sprite marcado como impacto (senão o último), sem atraso.
+- Quedas (`caindo_frente`, `caindo_tras`, `caindo_rolando`, `rebatido`): cada sprite tem fase Caindo / Caído / Acertável. Tempo caído = soma dos sprites Caído; só é acertável caído enquanto um sprite Acertável está na tela. Sem marcas valem os Padrões.
+- Compatibilidade: arquivos antigos com `tempos` numéricos continuam lidos (valem depois das fases marcadas e antes dos Padrões).
+- Abertura de .ember enviado de fora: a checagem de recebidos se repete aos 0,5/1,5/3/5/8 s após abrir, para não perder o arquivo entregue com atraso na abertura a frio. A tela de confirmação (Substituir / Adicionar como novo) já existia.
+- Removidos os arquivos `ADENDO_*.md` (as referências nas notas antigas também).
+- Testes novos em `testes/teste_nucleo.gd` (`_testar_patch37`).
+
 # Patch da Engine 0.14.9 — velocidades wall nos Padrões, escala +15%, chão e zoom
 
 O wall agora usa parâmetros globais dos Padrões: velocidade de ida até 30.000 px/s, tempo grudado e velocidade de descida até 30.000 px/s (0 = automático/tempo da animação). Os tempos por golpe `voo`, `grudado` e `descida` deixam de ser editáveis e usados.
@@ -107,27 +118,27 @@ Não foi compilado nem rodado (sem Godot aqui): só revisão manual + conferênc
 - Altura -11%: ver "Tamanho" acima.
 - Câmera: o limite de distância entre os lutadores agora é do próprio jogo (`Luta._limitar_distancia`): quem se afasta além do que cabe na tela com zoom mínimo é barrado e o oponente NÃO é empurrado. A câmera só acompanha (centro dos dois, zoom nunca mais fechado do que o necessário) e nunca move lutador.
 - Direção digital: cada eixo do analógico é -1/0/+1 (`Luta._digital`, limiar 0,5). Sem velocidade "meio termo".
-- Pulos pelo analógico (veja acima), `magia_camada` (ADENDO_MAGIA_CAMADA.md).
+- Pulos pelo analógico (veja acima), `magia_camada`.
 
 - Magia: `magia_inicio_quadro` (quando a camada da magia começa) e `magia_dano_quadro` (quando a hitbox do projétil passa a causar dano) são lidos do .ember. As boxes `proj_hitbox`/`proj_hurtbox` vêm da própria camada (`magia_camada[].boxes`); sem boxes na camada, cai no formato antigo (boxes dos quadros do personagem). Hitbox só machuca a partir do tick `magia_dano`; a hurtbox do projétil não é limitada.
 
 ## 0.6.0
-Ver ADENDO_QUEDA_PAREDES_UPDATE.md (paredes da câmera, deslocamentos, levantar costas/frente, tempos de queda, atualização OTA, compartilhar iOS, abertura e aviso legal).
+Paredes da câmera, deslocamentos, levantar costas/frente, tempos de queda, atualização OTA, compartilhar iOS, abertura e aviso legal.
 
 ## 0.7.0
-Ver ADENDO_GRUPOS_ZOOM_TRAVA.md (categorias, grupos, barra, vida do FINAL, zoom, trava de movimento).
+Categorias, grupos, barra, vida do FINAL, zoom, trava de movimento.
 
 ## 0.8.0
-Ver ADENDO_TREINO_AUDIO_CAMERA.md (menu de treino, corte de áudio, chão/zoom, curva de pulo, Barra de Força, tempo na parede).
+Menu de treino, corte de áudio, chão/zoom, curva de pulo, Barra de Força, tempo na parede.
 
 ## 0.8.1
-Ver ADENDO_RECOVERY_TRAVA_IMPORTAR.md. Corrige também um erro de indentação em Personagem.gd da 0.8.0 (curva do pulo) que impedia o script de carregar.
+Corrige também um erro de indentação em Personagem.gd da 0.8.0 (curva do pulo) que impedia o script de carregar.
 
 ## 0.8.2
-Corrige personagem preso no chão depois do pulo (recovery de pouso duplicado em pulo com trechos). Ver ADENDO_PULO_CORRECAO.md.
+Corrige personagem preso no chão depois do pulo (recovery de pouso duplicado em pulo com trechos).
 
 ## 0.9.0
-Trecho e fade de áudio; sprites presos aos pontos da curva do pulo; tema claro na Forge; ver ADENDO_AUDIO_TEMA_CURVA.md
+Trecho e fade de áudio; sprites presos aos pontos da curva do pulo; tema claro na Forge
 
 ## 0.9.1
 Volta ao app sem congelar (áudio silenciado ao sair, importação esperando 0,5 s) e proteção contra laços infinitos.
@@ -142,20 +153,20 @@ O recovery de correr também não segura o toque duplo (dá para correr de novo 
 Corrida: o toque duplo rápido funciona mesmo quando o andar/correr ainda está em startup/recovery. Backdash e demais regras inalteradas.
 
 ## 0.10.0
-Pulos de sombra com sprites próprios (um conjunto de sprites por pulo); ver ADENDO_PULO_SOMBRA.md
+Pulos de sombra com sprites próprios (um conjunto de sprites por pulo)
 
 ## 0.10.1
 Botão MENU do treino: toque + mouse emulado não abrem e fecham o menu no mesmo toque.
 
 ## 0.11.0
-Parede (Wall) com velocidade e altura; começo do núcleo em Rust; Android: seletor e botão voltar; preto AMOLED. Ver ADENDO_ANDROID_RUST_PAREDE.md
+Parede (Wall) com velocidade e altura; começo do núcleo em Rust; Android: seletor e botão voltar; preto AMOLED.
 
 ## 0.11.2
 - Corrige: personagem do Forge sem nenhum golpe (ex.: só os movimentos básicos) não corria nem dava backdash. `_modo_arquivo` só ligava quando algum golpe tinha input; agora liga sempre que o personagem tem dados do Forge (`definir_forge`).
 - Backdash também vale durante o recovery de andar (como a corrida).
 
 ## 0.12.0
-- Novo: `offset` {x,y} por quadro (ver ADENDO_ALINHAR_QUADRO.md). Move sprite, boxes e magia do quadro.
+- Novo: `offset` {x,y} por quadro Move sprite, boxes e magia do quadro.
 
 ## 0.12.1
 - Treino: soltar o dedo com o menu aberto agora é registrado (o botão ficava "preso" e disparava Soco Fraco/Blow ao reiniciar). Reiniciar limpa os toques e mascara botões do controle já apertados.

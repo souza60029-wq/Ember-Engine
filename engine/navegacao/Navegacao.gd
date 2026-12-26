@@ -81,6 +81,9 @@ func _ready() -> void:
 
 	# Personagens .ember enviados de fora (Compartilhar da Forge): importa ao abrir e ao voltar para o app.
 	_checar_recebidos.call_deferred()
+	# Abertura a frio por "Abrir com": o iOS pode entregar o arquivo (application:openURL) depois da primeira checagem; repete algumas vezes.
+	for atraso in [0.5, 1.5, 3.0, 5.0, 8.0]:
+		get_tree().create_timer(atraso, true, false, true).timeout.connect(_checar_recebidos)
 	# O HUD do sistema (Configurações > Tela) é carregado depois e nunca atrapalha a abertura do app.
 	_criar_hud.call_deferred()
 	# Segurança: se a tela continuar preta sem nenhuma troca em andamento, libera.

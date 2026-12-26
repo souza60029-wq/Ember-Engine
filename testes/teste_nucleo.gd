@@ -42,6 +42,7 @@ func _init() -> void:
 	_testar_recovery_curva_desloc()
 	_testar_audio_pins_geral()
 	_testar_patch29()
+	_testar_patch37()
 	_testar_ponte_rust()
 	print("Resultado: %d ok, %d falha(s)" % [passou, falhas])
 	quit(1 if falhas > 0 else 0)
@@ -962,6 +963,28 @@ func _testar_patch29() -> void:
 	p.no_chao = false
 	_checar("antes_de_pousar: solta imediatamente quando já pousou", p._parar_ok([{"k": "antes_de_pousar", "valor": "4"}]))
 
+
+
+func _testar_patch37() -> void:
+	print("PATCH37: fases por sprite, ponto da parede e tempos antigos")
+	var move := {
+		"frames": [
+			{"i": 0, "ticks": 4, "fase": "caindo", "camadas": {"personagem": {"sprite": "a"}, "boxes": {}}},
+			{"i": 1, "ticks": 5, "fase": "caido", "impacto_parede": true, "camadas": {"personagem": {"sprite": "b"}, "boxes": {}}},
+			{"i": 2, "ticks": 6, "fase": "caido", "camadas": {"personagem": {"sprite": "b"}, "boxes": {}}},
+		],
+		"tempos": {"caido": 99, "levantando": 7},
+	}
+	var parsed: Dictionary = EmberForge._move("caindo_frente", move, {"a": "a.png", "b": "b.png"},
+		{"a": Vector2i(8, 8), "b": Vector2i(8, 8)}, false, {"a": 0, "b": 0})
+	_checar("impacto_parede do quadro vira frame.impacto", bool(parsed["frames"][1]["impacto"]) and not bool(parsed["frames"][0]["impacto"]))
+	_checar("fase do quadro é mantida", str(parsed["frames"][0]["fase"]) == "caindo" and str(parsed["frames"][2]["fase"]) == "caido")
+	_checar("tempos antigos continuam lidos (legado)", int(parsed["tempos"]["caido"]) == 99 and int(parsed["tempos"]["levantando"]) == 7)
+	var p = Personagem.new()
+	p.forge = {"moves": {"caindo_frente": parsed}}
+	_checar("_ticks_fase soma os sprites Caído", p._ticks_fase("caindo_frente", "caido") == 11)
+	_checar("_ticks_fase sem marca devolve -1", p._ticks_fase("caindo_frente", "acertavel") == -1)
+	_checar("tempo antigo só entra como legado", p._tempo_anim("caindo_frente", "caido") == 99 and p._tempo_anim("caindo_frente", "acertavel") == -1)
 
 
 func _testar_ponte_rust() -> void:

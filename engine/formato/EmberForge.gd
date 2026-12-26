@@ -287,8 +287,7 @@ static func _config(v: Variant) -> Dictionary:
 		var q: Dictionary = c["queda"]
 		r["queda"] = {"caido": clampi(int(q.get("caido_ticks", 36)), 1, 600), "levantando": clampi(int(q.get("levantando_ticks", 18)), 1, 600),
 			"acertavel": clampi(int(q.get("acertavel_ticks", 90)), 0, 600), "parede": clampi(int(q.get("parede_ticks", 150)), 10, 900),
-			"parede_vel": clampi(int(q.get("parede_vel", 0)), 0, 30000), "parede_alt": clampi(int(q.get("parede_altura", 0)), 0, 800),
-			"parede_desc": clampi(int(q.get("parede_desc", 0)), 0, 30000)}
+			"parede_vel": clampi(int(q.get("parede_vel", 0)), 0, 30000), "parede_ponto": clampi(int(q.get("parede_ponto", 0)), 0, 800), "parede_desc": clampi(int(q.get("parede_desc", 0)), 0, 30000)}
 	if c.has("buffer_ticks"):
 		r["buffer"] = clampi(int(c["buffer_ticks"]), 0, 30)
 	if typeof(c.get("barra", null)) == TYPE_DICTIONARY:
@@ -670,7 +669,7 @@ static func _move(nome: String, m: Dictionary, arquivos: Dictionary, tamanhos: D
 				off_x = clampi(int((of as Dictionary).get("x", 0)), -2000, 2000)
 				off_y = clampi(int((of as Dictionary).get("y", 0)), -2000, 2000)
 			offsets.append(Vector2i(-off_x if espelha else off_x, off_y))
-			frames.append({"i": idx, "dy": 0, "dx": 0, "sprite": arquivos[sid], "w": tam.x, "h": tam.y, "ticks": ticks, "fase": str(fr.get("fase", "")),
+			frames.append({"i": idx, "dy": 0, "dx": 0, "sprite": arquivos[sid], "w": tam.x, "h": tam.y, "ticks": ticks, "fase": str(fr.get("fase", "")), "impacto": bool(fr.get("impacto_parede", false)),
 				"boxes": boxes, "magia": magia, "tags": tags, "proximo": _proximo(fr.get("proximo", null)),
 				"sons": _sons_frame(fr.get("sons", null), sons_arq)})
 			for k in range(ticks):
@@ -755,7 +754,7 @@ static func _move(nome: String, m: Dictionary, arquivos: Dictionary, tamanhos: D
 			# "Repete tudo": a animação inteira (com as repetições de dentro) volta ao começo para sempre.
 			linha = {"cron": [], "loop": linha["cron"]}
 	var props: Array = Formato._props(m.get("props", []))
-	# Tempos escolhidos na Forge para animações de queda e levantar (só as chaves presentes valem).
+	# Legado: tempos numéricos de arquivos antigos (a Forge nova não tem mais essa tela; as fases por sprite têm prioridade).
 	var tempos: Dictionary = {}
 	if typeof(m.get("tempos", null)) == TYPE_DICTIONARY:
 		for kt in ["caido", "acertavel", "levantando"]:
