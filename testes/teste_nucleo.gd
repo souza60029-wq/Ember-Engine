@@ -55,7 +55,7 @@ func _checar(nome: String, cond: bool) -> void:
 		print("  FALHA - " + nome)
 
 func _sem_botoes() -> Dictionary:
-	return {"LP": false, "LK": false, "HP": false, "HK": false, "BO": false, "ESQ": false}
+	return {"LP": false, "LK": false, "SP": false, "SK": false, "BO": false, "ESQ": false}
 
 func _testar_formato() -> void:
 	print("Formato")
@@ -238,7 +238,7 @@ func _testar_combate() -> void:
 
 	# Dano: golpes fortes causam 30% menos.
 	var fraco: Dictionary = Formato.golpe_base("LP")
-	var forte: Dictionary = Formato.golpe_base("HP")
+	var forte: Dictionary = Formato.golpe_base("SP")
 	_checar("golpe fraco mantém o dano", absf(Personagem.dano_do_golpe(fraco) - float(fraco["dano"]) * Personagem.DANO_LEGADO) < 0.001)
 	_checar("golpe forte tem 30% menos dano", absf(Personagem.dano_do_golpe(forte) - float(forte["dano"]) * Personagem.DANO_LEGADO * 0.7) < 0.001)
 
@@ -345,7 +345,7 @@ func _testar_blocos() -> void:
 	_checar("bloco Mover anda para frente", a.pos.x > x0 + 5.0)
 
 	# Magia: o bloco gera um evento de projétil.
-	var gm: Dictionary = Formato.golpe_base("HP")
+	var gm: Dictionary = Formato.golpe_base("SP")
 	gm["blocos"] = [Formato.bloco_padrao("projetil")]
 	gm["blocos"][0]["quadro"] = 0
 	var c = Personagem.new()
@@ -353,7 +353,7 @@ func _testar_blocos() -> void:
 	c.definir_golpes([gm])
 	c.resetar(200.0, true)
 	var bt2 := _sem_botoes()
-	bt2["HP"] = true
+	bt2["SP"] = true
 	c.atualizar(Vector2.ZERO, bt2)
 	var achou: bool = false
 	for e2 in c.eventos:
@@ -386,7 +386,7 @@ func _testar_blocos() -> void:
 
 func _testar_quick() -> void:
 	print("Quick, Pulse e Flatline")
-	var golpes: Array = [Formato.golpe_base("LP"), Formato.golpe_base("HP"), Formato.golpe_base("HK")]
+	var golpes: Array = [Formato.golpe_base("LP"), Formato.golpe_base("SP"), Formato.golpe_base("SK")]
 	var alvo = Personagem.new()
 	alvo.definir_golpes(golpes)
 	alvo.resetar(600.0, false)
@@ -397,7 +397,7 @@ func _testar_quick() -> void:
 	var bt := _sem_botoes()
 	bt["QP"] = true
 	a.atualizar(Vector2.ZERO, bt)
-	_checar("Quick começa o golpe forte", a.estado == Personagem.Estado.ATACANDO and str(a.golpe_atual["botao"]) == "HP")
+	_checar("Quick começa o golpe forte", a.estado == Personagem.Estado.ATACANDO and str(a.golpe_atual["botao"]) == "SP")
 	_checar("Quick pula a parte lenta (startup)", a.tempo >= int(a.golpe_atual["startup"]))
 	_checar("Quick enche o Pulse", absf(a.pulse - Personagem.PULSE_POR_USO) < 0.01)
 
@@ -446,7 +446,7 @@ func _testar_forge() -> void:
 	var lp: Dictionary = {}
 	var hado: Dictionary = {}
 	for g in per["golpes"]:
-		if str(g["forge_move"]) == "low_punch":
+		if str(g["forge_move"]) == "light_punch":
 			lp = g
 		else:
 			hado = g
@@ -485,15 +485,15 @@ func _testar_input_arquivo() -> void:
 	print("Comandos vindos do arquivo (Forge v2)")
 	var comando: Dictionary = Formato.padrao_golpe()
 	comando["nome"] = "Teste"
-	comando["input"] = {"seq": [2, 3, 6], "botao": "HP", "janela": 24, "tol": 6}
+	comando["input"] = {"seq": [2, 3, 6], "botao": "SP", "janela": 24, "tol": 6}
 	comando["quick"] = {"botao": "QP", "corta": "startup", "pulse": 12.5}
 	var simples: Dictionary = Formato.padrao_golpe()
 	simples["nome"] = "Soco"
-	simples["input"] = {"seq": [], "botao": "HP", "janela": 24, "tol": 6}
+	simples["input"] = {"seq": [], "botao": "SP", "janela": 24, "tol": 6}
 	var alvo = Personagem.new()
 	alvo.resetar(600.0, false)
 	var hp := _sem_botoes()
-	hp["HP"] = true
+	hp["SP"] = true
 	var qp := _sem_botoes()
 	qp["QP"] = true
 	var meia_lua: Array = [Vector2(0, 1), Vector2(1, 1), Vector2(1, 0)]
@@ -555,10 +555,10 @@ func _testar_forge_v2() -> void:
 			bola = g
 		if str(g["forge_move"]) == "golpe_wall":
 			parede = g
-	_checar("bola_de_fogo: 2,3,6 + HP, quick QP e dano em %", (bola["input"]["seq"] as Array).size() == 3 and str(bola["input"]["botao"]) == "HP" and str(bola["quick"]["botao"]) == "QP" and absf(float(bola["dano_pct"]) - 14.25) < 0.001)
+	_checar("bola_de_fogo: 2,3,6 + HP, quick QP e dano em %", (bola["input"]["seq"] as Array).size() == 3 and str(bola["input"]["botao"]) == "SP" and str(bola["quick"]["botao"]) == "QP" and absf(float(bola["dano_pct"]) - 14.25) < 0.001)
 	_checar("golpe_wall tem a prop wall", not parede.is_empty() and str(parede["props"][0]["k"]) == "wall")
 	var anda: Dictionary = per["forge"]["moves"]["andando_frente"]
-	_checar("andando_frente: fases, parar_se e nao_quebra", bool(anda["fases"]) and bool(anda["dinamico"]) and (anda["nao_quebra"] as Array).has("low_punch"))
+	_checar("andando_frente: fases, parar_se e nao_quebra", bool(anda["fases"]) and bool(anda["dinamico"]) and (anda["nao_quebra"] as Array).has("light_punch"))
 	_checar("andando_costas: ida e volta com parar_se", bool(per["forge"]["moves"]["andando_costas"]["dinamico"]))
 	var fg: Dictionary = per["forge"]
 	_checar("config: corrida, andar, backdash, roll e buffer", int(fg["config"]["corrida"]["janela"]) == 15 and int(fg["config"]["buffer"]) == 5 and int(fg["config"]["backdash"]["ticks"]) == 20 and absf(float(fg["config"]["andar"]["tras"]) - 90.0) < 0.01)
@@ -610,14 +610,14 @@ func _testar_charge_e_config() -> void:
 	print("Charge, corrida e backdash por 2 toques")
 	var carga: Dictionary = Formato.padrao_golpe()
 	carga["nome"] = "Carga"
-	carga["input"] = {"seq": [], "botao": "HK", "janela": 20, "tol": 6, "charge": {"segurar": 4, "soltar": 6, "tempo_ticks": 48}}
+	carga["input"] = {"seq": [], "botao": "SK", "janela": 20, "tol": 6, "charge": {"segurar": 4, "soltar": 6, "tempo_ticks": 48}}
 	var chute: Dictionary = Formato.padrao_golpe()
 	chute["nome"] = "Chute"
-	chute["input"] = {"seq": [], "botao": "HK", "janela": 24, "tol": 6}
+	chute["input"] = {"seq": [], "botao": "SK", "janela": 24, "tol": 6}
 	var alvo = Personagem.new()
 	alvo.resetar(700.0, false)
 	var hk := _sem_botoes()
-	hk["HK"] = true
+	hk["SK"] = true
 
 	var a = Personagem.new()
 	a.oponente = alvo
@@ -757,7 +757,7 @@ func _pulo_gesto(baixo: int, cima_ticks: int) -> String:
 	p.escala_sprite = 1.0
 	p.escala_fisica = 1.0
 	p.forge = {"moves": {}, "pulos": {"normal": mk.call(), "alto": mk.call(), "sombra_baixo": mk.call(), "sombra_alto": mk.call()}}
-	var nada := {"LP": false, "LK": false, "HP": false, "HK": false, "BO": false, "ESQ": false, "QP": false, "QK": false, "QB": false}
+	var nada := {"LP": false, "LK": false, "SP": false, "SK": false, "BO": false, "ESQ": false, "QP": false, "QK": false}
 	for i in baixo:
 		p.atualizar(Vector2(0, 1), nada)
 	for i in cima_ticks:
@@ -954,6 +954,7 @@ func _testar_patch29() -> void:
 	_checar("antes_de_pousar: não solta antes do limite", not p._parar_ok([{"k": "antes_de_pousar", "valor": "2"}]))
 	p.no_chao = false
 	_checar("antes_de_pousar: solta imediatamente quando já pousou", p._parar_ok([{"k": "antes_de_pousar", "valor": "4"}]))
+
 
 
 func _testar_ponte_rust() -> void:

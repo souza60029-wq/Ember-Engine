@@ -20,7 +20,7 @@ static func indice_base(p: Dictionary, botao: String) -> int:
 	return -1
 
 
-# Adiciona o golpe fixo (LP, LK, HP, HK, BO). Se já existe, devolve o índice dele.
+# Adiciona o golpe fixo (LP, LK, SP, SK, BO). Se já existe, devolve o índice dele.
 # Devolve -1 se não coube (limite de golpes).
 static func adicionar_base(p: Dictionary, botao: String) -> int:
 	var ja: int = indice_base(p, botao)

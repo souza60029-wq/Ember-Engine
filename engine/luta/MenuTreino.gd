@@ -15,8 +15,8 @@ const VAL_X := 500.0        # onde começa a coluna dos valores
 const VAL_W := 340.0
 
 const ACOES := ["Nenhuma", "Pular", "Agachar", "Esquivar", "Andar para frente", "Andar para trás"]
-const GOLPES := ["Nenhum", "Soco fraco (LP)", "Chute fraco (LK)", "Soco forte (HP)", "Chute forte (HK)", "Blow Off (BO)", "Quick Punch (QP)", "Quick Kick (QK)", "Quick Blow Off (QB)"]
-const GOLPES_TECLA := ["", "LP", "LK", "HP", "HK", "BO", "QP", "QK", "QB"]
+const GOLPES := ["Nenhum", "Light Punch (LP)", "Light Kick (LK)", "Strong Punch (SP)", "Strong Kick (SK)", "Blow Off (BO)", "Quick Punch (QP)", "Quick Kick (QK)"]
+const GOLPES_TECLA := ["", "LP", "LK", "SP", "SK", "BO", "QP", "QK"]
 const INTERVALOS := ["1,0 s", "1,5 s", "2,0 s", "2,5 s", "3,0 s", "4,0 s", "5,0 s"]
 const INTERVALOS_TICKS := [60, 90, 120, 150, 180, 240, 300]
 const DEFESAS := ["Nenhuma", "Em pé", "Agachado"]

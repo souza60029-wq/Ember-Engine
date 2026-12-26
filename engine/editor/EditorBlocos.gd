@@ -3,7 +3,7 @@ extends Control
 # Editor de blocos do golpe (estilo Pocket Code). Substitui a tela de propriedades.
 # Esquerda: paleta de blocos (toque para adicionar). Direita: o golpe.
 #  - "Ajustes do golpe" (laranja): tempo, dano, alcance, barra e especiais. Em golpes fixos
-#    (LP, LK, HP, HK, BO) ficam travados; só os blocos de comportamento podem ser usados.
+#    (LP, LK, SP, SK, BO) ficam travados; só os blocos de comportamento podem ser usados.
 #  - "Quando o golpe rodar": blocos de comportamento, que a engine executa sozinha:
 #       Mover, Subir/pular, Parar, Lançar magia (projétil), Só começa depois de outro golpe,
 #       Quando o golpe terminar (subir ou ir para outro golpe).

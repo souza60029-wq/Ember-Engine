@@ -1,3 +1,24 @@
+# Patch da Engine 0.14.8 — wall em 3 tempos, tempos de queda por animação, Light/Strong, sem Quick Blow Off
+
+Não foi compilado nem rodado (sem Godot aqui): só revisão manual.
+
+## Wall (tempos vêm da Forge, no card Wall do golpe)
+1. **Voo:** toca `arremessado_parede` (antes `rebatido_parede`) até a parede. `voo` = ticks até a parede (0 = automático).
+2. **Grudado:** ao bater, o último sprite do arremesso fica na tela, sem mudar. `grudado` = ticks assim (0 = `config.queda.parede`).
+3. **Descida:** depois do grudado, toca `caindo_indefeso` (antes `caindo_imposing`) até o chão. `descida` = ticks da descida (0 = ticks da animação caindo_indefeso).
+4. No chão, toca o levantar escolhido na Forge.
+
+## Tempos de queda e levantar por animação
+Campo `tempos` no move: `caido`, `acertavel` (caindo_frente, caindo_tras, caindo_rolando, rebatido) e `levantando` (levantando_frente, levantando_costas). Sem o campo, valem os Padrões como antes.
+
+## Nomes
+- Golpes: `light_punch`, `light_kick`, `strong_punch`, `strong_kick`. Botões: LP, LK, SP, SK (antes HP, HK). Textos e menus atualizados.
+- Quick Blow Off (QB) removido: botão da tela, mapeamento, menu de treino e CPU.
+- Arquivos antigos (.ember, personagem.json, configurações) são lidos com os nomes novos (`Formato.migrar_texto`).
+
+## Arquivos mexidos
+`engine/nucleo/Personagem.gd`, `engine/formato/Formato.gd`, `EmberForge.gd`, `Pacote.gd`, `engine/config/Config.gd`, `Textos.gd`, `engine/luta/Luta.gd`, `Cpu.gd`, `MenuTreino.gd`, comentários dos editores, testes e fixtures.
+
 # Patch da Engine 0.14.7 — wall termina em levantar; levantar e animação de hit escolhíveis na Forge
 
 Não foi compilado nem rodado (sem Godot aqui): só revisão manual.

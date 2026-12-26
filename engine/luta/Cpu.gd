@@ -22,7 +22,7 @@ const AGRESSAO := [0.15, 0.22, 0.3, 0.4, 0.5]           # chance de atacar quand
 const APRENDE := [0.0, 0.25, 0.5, 0.75, 1.0]            # quanto usa o perfil aprendido
 const PERTO := 170.0
 const ALCANCE_DEFESA := 330.0
-const TECLAS := ["LP", "LK", "HP", "HK", "BO", "QP", "QK", "QB"]
+const TECLAS := ["LP", "LK", "SP", "SK", "BO", "QP", "QK"]
 
 var nivel: int = 0
 var perfil: Dictionary = {"pulo": 0.0, "baixo": 0.0, "alto": 0.0, "ataque": 0.0, "esquiva": 0.0, "defesa": 0.0, "longe": 0.0, "perto": 0.0}

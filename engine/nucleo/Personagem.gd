@@ -79,7 +79,7 @@ const GUARDA_REGEN_POR_FRAME: float = Combate.GUARDA_REGEN_POR_FRAME
 # Golpes fortes (força 2 ou 3) causam 30% menos dano.
 const FORCA_FORTE: int = Combate.FORCA_FORTE
 
-# Quick (QP, QK, QB): executa o golpe forte (HP, HK ou BO) na hora, sem a parte lenta
+# Quick (QP, QK): executa o golpe forte (SP, SK) na hora, sem a parte lenta
 # (startup). No controle: os dois socos = QP, os dois chutes = QK. Cada uso enche a barra PULSE. Ela esvazia sozinha (99 -> 0 em 5 s), mas só depois de
 # 2 s sem usar Quick. Cheia (100), entra em FLATLINE: o personagem pisca vermelho, perde a defesa
 # 15% mais rápido, anda mais devagar e não pode usar Quick até o Pulse zerar.
@@ -151,10 +151,12 @@ var _som_nome: String = ""
 var _som_idx: int = -1
 var _stun: bool = false
 var _imposing: bool = false
-var _wall: bool = false             # golpe com a prop wall: animação rebatido_parede
+var _wall: bool = false             # golpe com a prop wall: animação arremessado_parede
 var _ricochete: bool = false        # vai bater na parede e voltar
 var _ricochete_volta: bool = false  # já está voltando: animação rebatido
-var _wall_fase: int = 0             # wall: 0 = voando até a parede, 1 = descendo pela parede, 2 = já no chão (animação imposing)
+var _wall_fase: int = 0             # wall: 0 = voando até a parede, 1 = grudado nela (último sprite), 2 = caindo até o chão (caindo_indefeso)
+var _wall_grudado: int = 0          # ticks grudado na parede, no último sprite do arremesso
+var _wall_desc: int = 0             # ticks da descida até o chão (0 = os ticks da animação caindo_indefeso)
 var _wall_dir: float = 1.0          # lado da parede (+1 direita, -1 esquerda)
 var _wall_tc: int = 0               # ticks de voo até bater na parede
 var _wall_t0: int = 0               # `tempo` em que começou a animação da fase atual
@@ -330,15 +332,15 @@ func nome_move() -> String:
 					return "defesa_agachado"
 				return "defesa_alta" if reacao_nivel == "overhead" else "defesa_neutra"
 			if _imposing:
-				return "caindo_imposing"
+				return "caindo_indefeso"
 			if _stun:
 				return "stun"
 			return "hit_" + reacao_nivel
 		Estado.CAIDO, Estado.KO:
 			if _wall:
-				if _wall_fase >= 1:
-					return "caindo_imposing"   # bateu na parede: desce até o chão de joelhos
-				return _anim_hit if _anim_hit != "" else "rebatido_parede"
+				if _wall_fase >= 2:
+					return "caindo_indefeso"   # desceu da parede: cai sem poder fazer nada até o chão
+				return _anim_hit if _anim_hit != "" else "arremessado_parede"
 			if _anim_hit != "" and not _ricochete_volta:
 				return _anim_hit
 			if _ricochete_volta:
@@ -396,7 +398,7 @@ func move_resolvido(nome: String) -> Dictionary:
 			cadeia.append("levantando_costas")
 		"caindo_tras":
 			cadeia.append("caindo_frente")
-		"caindo_rolando", "caindo_imposing", "rebatido", "rebatido_parede":
+		"caindo_rolando", "caindo_indefeso", "rebatido", "arremessado_parede":
 			cadeia.append("caindo_frente")
 		"hit_overhead", "hit_low":
 			cadeia.append("hit_mid")
@@ -510,7 +512,8 @@ func _indice_forge(m: Dictionary, nome_f: String = "") -> int:
 			var n_ar: int = _n_ar(m)
 			t = mini(int(float(ar_tempo) / float(_pulo_ticks) * float(n_ar)), n_ar - 1)
 	elif _wall and estado == Estado.CAIDO:
-		t = tempo - _wall_t0   # wall: cada fase (voo/queda e imposing) toca os sprites desde o primeiro, nos ticks de cada um
+		# wall: o voo e a queda tocam os sprites desde o primeiro, nos ticks de cada um; grudado na parede fica no último sprite
+		t = (n - 1) if _wall_fase == 1 else tempo - _wall_t0
 	elif bool(m.get("usa_trechos", false)):
 		t = _anim_t
 	else:
@@ -832,7 +835,7 @@ func _casa_dir(d: int, alvo: int) -> bool:
 
 
 # Reconhecimento de comando do arquivo: {seq, botao, janela, tol, charge}. Devolve o tamanho da sequência
-# se o comando foi cumprido, ou -1. botao_alt troca o botão (Quick usa o mesmo comando com QP/QK/QB).
+# se o comando foi cumprido, ou -1. botao_alt troca o botão (Quick usa o mesmo comando com QP/QK).
 # O botão pode vir até "tol" ticks antes ou depois do último passo. Com buffer_ticks (config), o comando
 # cumprido enquanto o personagem não podia agir ainda vale por esse tempo, uma vez só.
 func _casa_input(inp: Dictionary, botao_alt: String = "", chave: String = "") -> int:
@@ -929,7 +932,19 @@ func _cfg(nome: String) -> Dictionary:
 
 # Ticks que um comando cumprido enquanto o personagem não podia agir fica guardado (config.buffer_ticks).
 # Tempos de queda do config (padrões da Forge); sem config usa as constantes da engine.
+# Tempo escolhido na Forge para a animação `nome` ("caido", "acertavel" ou "levantando"); -1 = usar o padrão.
+func _tempo_anim(nome: String, chave: String) -> int:
+	if forge.is_empty():
+		return -1
+	var m: Dictionary = (forge.get("moves", {}) as Dictionary).get(nome, {})
+	var t: Dictionary = m.get("tempos", {})
+	return int(t[chave]) if t.has(chave) else -1
+
+
 func _t_caido(blowoff: bool) -> int:
+	var ov: int = _tempo_anim(nome_move(), "caido")
+	if ov >= 0:
+		return maxi(ov, CAIDO_BLOWOFF if blowoff else 1)
 	var q: Dictionary = _cfg("queda")
 	if q.is_empty():
 		return CAIDO_BLOWOFF if blowoff else CAIDO_FRAMES
@@ -943,6 +958,9 @@ func _t_parede() -> int:
 
 
 func _t_levantando() -> int:
+	var ov: int = _tempo_anim("levantando_costas" if _levanta_costas else "levantando_frente", "levantando")
+	if ov >= 1:
+		return ov
 	var q: Dictionary = _cfg("queda")
 	return LEVANTAR_FRAMES if q.is_empty() else int(q["levantando"])
 
@@ -1681,8 +1699,8 @@ func _escolher_golpe(apertados: Dictionary) -> Dictionary:
 		var cmd: String = str(g.get("comando", ""))
 		if cmd == "":
 			continue
-		var soco: bool = apertados.get("LP", false) or apertados.get("HP", false)
-		var chute: bool = apertados.get("LK", false) or apertados.get("HK", false)
+		var soco: bool = apertados.get("LP", false) or apertados.get("SP", false)
+		var chute: bool = apertados.get("LK", false) or apertados.get("SK", false)
 		if (cmd.ends_with("P") and soco) or (cmd.ends_with("K") and chute):
 			if _comando_ok(cmd) and _condicoes_ok(g) and Barra.custo_do_golpe(g) <= barra.valor and (not g["so_ar"] or no_chao):
 				return g
@@ -1926,16 +1944,14 @@ func _quick_pedido(apertados: Dictionary) -> String:
 		return "P"
 	if bool(apertados.get("QK", false)):
 		return "K"
-	if bool(apertados.get("QB", false)):
-		return "B"
 	return ""
 
 
-# Executa o golpe forte (HP, HK ou BO) direto na parte ativa. Devolve false se não deu.
+# Executa o golpe forte (SP, SK) direto na parte ativa. Devolve false se não deu.
 func _tentar_quick(tipo: String) -> bool:
 	if flatline:
 		return false
-	var botao: String = "HP" if tipo == "P" else ("HK" if tipo == "K" else "BO")
+	var botao: String = "SP" if tipo == "P" else ("SK" if tipo == "K" else "BO")
 	var g: Dictionary = {}
 	for x in golpes:
 		var d: Dictionary = x
@@ -2320,7 +2336,10 @@ func resultado_para(g: Dictionary) -> String:
 	var antichao: bool = g["antichao"]
 	if estado == Estado.CAIDO:
 		var qd: Dictionary = _cfg("queda")
-		if not qd.is_empty() and tempo > int(qd["acertavel"]):
+		var lim: int = _tempo_anim(nome_move(), "acertavel")
+		if lim < 0 and not qd.is_empty():
+			lim = int(qd["acertavel"])
+		if lim >= 0 and tempo > lim:
 			return "nada"
 		return "acerto" if antichao else "nada"
 	if antichao:
@@ -2435,6 +2454,7 @@ func receber_acerto(g: Dictionary, dano: float) -> void:
 					_lev_forca = str(p["levantar"])
 				if _anim_hit == "" and str(p.get("anim_hit", "")) != "":
 					_anim_hit = str(p["anim_hit"])
+		duracao = _t_caido(blowoff)   # com a animação já definida: o tempo caído escolhido na Forge para ela
 		vel.x = 0.0 if era_caido else _empurrao_base() * 120.0
 		if parede:
 			var dir: float = _direcao_para_longe()
@@ -2451,8 +2471,18 @@ func receber_acerto(g: Dictionary, dano: float) -> void:
 			var alt_w: float = float(qw.get("parede_alt", 0)) if not qw.is_empty() else 0.0
 			var dist_w: float = absf((pd2 if dir > 0.0 else pe2) - pos.x)
 			var tc: int = roundi(dist_w / (vel_w * DT)) if vel_w > 0.0 else ARREMESSO_FRAMES
-			# O voo dura pelo menos os ticks da animação de arremesso (rebatido_parede): nenhum sprite é pulado, nem colado na parede.
-			tc = maxi(maxi(tc, _ticks_anim("rebatido_parede")), 8)
+			# Sem tempo escolhido na Forge, o voo dura pelo menos os ticks da animação de arremesso (nenhum sprite é pulado).
+			tc = maxi(maxi(tc, _ticks_anim("arremessado_parede")), 8)
+			_wall_grudado = _t_parede()
+			_wall_desc = 0
+			for pw in g.get("props", []):
+				if ["wall", "ricochete"].has(str(pw["k"])):
+					if int(pw.get("voo", 0)) > 0:
+						tc = maxi(int(pw["voo"]), 2)   # ticks até a parede escolhidos na Forge
+					if int(pw.get("grudado", 0)) > 0:
+						_wall_grudado = int(pw["grudado"])
+					if int(pw.get("descida", 0)) > 0:
+						_wall_desc = int(pw["descida"])
 			_wall_fase = 0
 			_wall_dir = dir
 			_wall_t0 = tempo
@@ -2552,21 +2582,30 @@ func _lancar_voo_parede(parede_x: float, frames: int, altura: float) -> void:
 	vel.y = -_grav * t_ar
 
 
-# Bateu na parede: encosta nela, para no ar e passa a cair reto pela parede com a gravidade normal.
+# Bateu na parede: encosta nela e fica grudado no último sprite do arremesso pelos ticks escolhidos na Forge.
+# Só depois é que começa a descer (_comecar_descida). No ricochete não gruda: volta na hora.
 func _bater_na_parede() -> void:
 	_wall_fase = 1
 	_wall_t0 = tempo
 	pos.x = LIMITE_DIR if _wall_dir > 0.0 else LIMITE_ESQ
 	vel = Vector2.ZERO
-	_grav = GRAVIDADE
-	# A descida dura exatamente a animação caindo_imposing: ele chega ao chão no último sprite dela.
-	var n_imp: int = _ticks_anim("caindo_imposing")
-	var h: float = CHAO_Y - pos.y
-	if n_imp > 0 and h > 1.0 and not _ricochete:
-		# queda por passos de 1 tick (vel += g*DT; pos += vel*DT): n ticks percorrem g*DT²*n*(n+1)/2
-		_grav = 2.0 * h / (DT * DT * float(n_imp) * float(n_imp + 1))
+	_grav = 0.0
 	if _ricochete:
+		_grav = GRAVIDADE
 		_ricochete_para_oponente()
+
+
+# Acabou o tempo grudado: toca caindo_indefeso e desce até o chão. A descida dura o tempo escolhido na Forge
+# (sem escolha: os ticks da animação caindo_indefeso, então ele chega ao chão no último sprite dela).
+func _comecar_descida() -> void:
+	_wall_fase = 2
+	_wall_t0 = tempo
+	_grav = GRAVIDADE
+	var n_d: int = _wall_desc if _wall_desc > 0 else _ticks_anim("caindo_indefeso")
+	var h: float = CHAO_Y - pos.y
+	if n_d > 0 and h > 1.0:
+		# queda por passos de 1 tick (vel += g*DT; pos += vel*DT): n ticks percorrem g*DT²*n*(n+1)/2
+		_grav = 2.0 * h / (DT * DT * float(n_d) * float(n_d + 1))
 
 
 # Ricochete: bateu na parede e volta rebatido para o oponente. Quanto mais perto da parede estava, mais alto
@@ -2659,6 +2698,8 @@ func _aplicar_fisica() -> void:
 	_dy_tick = false
 	if _wall and _wall_fase == 0 and estado == Estado.CAIDO and ar_tempo >= _wall_tc:
 		_bater_na_parede()
+	elif _wall and _wall_fase == 1 and estado == Estado.CAIDO and tempo - _wall_t0 >= _wall_grudado:
+		_comecar_descida()
 	if pos.y >= CHAO_Y:
 		pos.y = CHAO_Y
 		if no_chao:
@@ -2671,8 +2712,8 @@ func _aplicar_fisica() -> void:
 			if arremessado:
 				arremessado = false
 				vel.x = 0.0
-				if _wall and _wall_fase == 1:
-					# Chegou ao chão ao fim do caindo_imposing: toca o levantar escolhido na Forge.
+				if _wall and _wall_fase >= 1:
+					# Chegou ao chão ao fim do caindo_indefeso: toca o levantar escolhido na Forge.
 					_iniciar_levantar()
 					_lev_da_parede = true
 				elif _ricochete:

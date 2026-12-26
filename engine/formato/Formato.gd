@@ -4,8 +4,24 @@ extends RefCounted
 # Campos que faltam recebem o padrão, então arquivos antigos continuam funcionando.
 
 const VERSAO := 2
-const BOTOES := ["LP", "LK", "HP", "HK", "BO"]
+const BOTOES := ["LP", "LK", "SP", "SK", "BO"]
 const MAX_QUADROS := 220
+
+# Nomes que mudaram: arquivos antigos (.ember, personagem.json, configurações) são lidos com os nomes novos.
+const NOMES_ANTIGOS := {
+	"\"low_punch\"": "\"light_punch\"", "\"low_kick\"": "\"light_kick\"",
+	"\"high_punch\"": "\"strong_punch\"", "\"high_kick\"": "\"strong_kick\"",
+	"\"HP\"": "\"SP\"", "\"HK\"": "\"SK\"",
+	"\"rebatido_parede\"": "\"arremessado_parede\"", "\"caindo_imposing\"": "\"caindo_indefeso\"",
+}
+
+
+static func migrar_texto(texto: String) -> String:
+	var t: String = texto
+	for k in NOMES_ANTIGOS.keys():
+		if t.find(str(k)) >= 0:
+			t = t.replace(str(k), str(NOMES_ANTIGOS[k]))
+	return t
 const ALTURA_PADRAO: int = 120
 
 # Animações do personagem (cada uma é uma lista de arquivos de sprite).
@@ -54,13 +70,13 @@ const QUANDOS := ["acertar", "sempre"]
 const ACOES_FIM := ["ir_para", "subir"]
 
 const BASE := {
-	"LP": {"nome": "Low Punch", "forca": 1, "startup": 5, "active": 3, "recovery": 8, "dano": 40,
+	"LP": {"nome": "Light Punch", "forca": 1, "startup": 5, "active": 3, "recovery": 8, "dano": 40,
 		"blowoff": false, "hitbox": {"x": 30, "y": -100, "w": 40, "h": 30}},
-	"LK": {"nome": "Low Kick", "forca": 1, "startup": 6, "active": 3, "recovery": 10, "dano": 40,
+	"LK": {"nome": "Light Kick", "forca": 1, "startup": 6, "active": 3, "recovery": 10, "dano": 40,
 		"blowoff": false, "hitbox": {"x": 25, "y": -50, "w": 50, "h": 30}},
-	"HP": {"nome": "High Punch", "forca": 2, "startup": 10, "active": 4, "recovery": 18, "dano": 90,
+	"SP": {"nome": "Strong Punch", "forca": 2, "startup": 10, "active": 4, "recovery": 18, "dano": 90,
 		"blowoff": false, "hitbox": {"x": 30, "y": -105, "w": 60, "h": 35}},
-	"HK": {"nome": "High Kick", "forca": 3, "startup": 14, "active": 4, "recovery": 24, "dano": 110,
+	"SK": {"nome": "Strong Kick", "forca": 3, "startup": 14, "active": 4, "recovery": 24, "dano": 110,
 		"blowoff": false, "hitbox": {"x": 30, "y": -60, "w": 70, "h": 40}},
 	"BO": {"nome": "Blow Off", "forca": 3, "startup": 12, "active": 4, "recovery": 26, "dano": 100,
 		"blowoff": true, "hitbox": {"x": 20, "y": -100, "w": 70, "h": 60}},
@@ -114,8 +130,8 @@ static func padrao_golpe() -> Dictionary:
 
 # ---------- Dados que vêm do .ember (Forge v2) ----------
 
-const BOTOES_INPUT := ["", "LP", "LK", "HP", "HK", "BO", "ESQ"]
-const BOTOES_QUICK := ["QP", "QK", "QB"]
+const BOTOES_INPUT := ["", "LP", "LK", "SP", "SK", "BO", "ESQ"]
+const BOTOES_QUICK := ["QP", "QK"]
 const DIRS_CHARGE := [1, 2, 3, 4, 6, 7, 8, 9]
 # Do mais fraco ao mais forte. Arquivos antigos usavam padrao / comando / super_move / especial / super_especial.
 const CATEGORIAS := ["normal", "comando", "especial", "super", "max", "final"]
@@ -189,7 +205,7 @@ static func curva_valor(curva: Array, u: float) -> float:
 const VERSOES := ["unica", "fraca", "forte"]
 const PROPS_VALIDAS := ["wall", "ricochete", "stun", "imposing", "no_recovery", "queda"]
 # Animações que a Forge deixa escolher como "hit" de quem cai.
-const ANIMS_HIT := ["hit_overhead", "hit_mid", "hit_low", "caindo_frente", "caindo_tras", "caindo_imposing", "caindo_rolando", "rebatido_parede", "rebatido", "stun"]
+const ANIMS_HIT := ["hit_overhead", "hit_mid", "hit_low", "caindo_frente", "caindo_tras", "caindo_indefeso", "caindo_rolando", "arremessado_parede", "rebatido", "stun"]
 
 
 # Comando de um move: {seq: [1-9], botao, janela (ticks), tol (ticks)}. Vazio = a engine decide.
@@ -226,7 +242,7 @@ static func normalizar_input(v) -> Dictionary:
 	return r
 
 
-# Quick do golpe: {botao: QP|QK|QB, corta: startup|recovery, pulse: % da barra}.
+# Quick do golpe: {botao: QP|QK, corta: startup|recovery, pulse: % da barra}.
 static func _quick(v) -> Dictionary:
 	if typeof(v) != TYPE_DICTIONARY or not BOTOES_QUICK.has(str(v.get("botao", ""))):
 		return {}
@@ -245,7 +261,9 @@ static func _props(v) -> Array:
 			var ah: String = str(p.get("anim_hit", ""))
 			r.append({"k": str(p["k"]), "estagio": "tras" if str(p.get("estagio", "frente")) == "tras" else "frente",
 				"levantar": lev if ["frente", "costas"].has(lev) else "",
-				"anim_hit": ah if ANIMS_HIT.has(ah) else ""})
+				"anim_hit": ah if ANIMS_HIT.has(ah) else "",
+				"voo": clampi(int(p.get("voo", 0)), 0, 600), "grudado": clampi(int(p.get("grudado", 0)), 0, 900),
+				"descida": clampi(int(p.get("descida", 0)), 0, 600)})
 	return r
 
 
@@ -307,7 +325,7 @@ static func proximo_frame(i: int, n: int, trechos: Array, estado: Dictionary, pa
 	return de
 
 
-# Golpe fixo de um botão (LP, LK, HP, HK ou BO).
+# Golpe fixo de um botão (LP, LK, SP, SK ou BO).
 static func golpe_base(botao: String) -> Dictionary:
 	if not BASE.has(botao):
 		return padrao_golpe()
@@ -463,7 +481,7 @@ static func ler(caminho: String) -> Dictionary:
 
 
 static func ler_texto(texto: String) -> Dictionary:
-	var dados = JSON.parse_string(texto)
+	var dados = JSON.parse_string(migrar_texto(texto))
 	if dados == null:
 		return _erro("JSON inválido.")
 	return normalizar(dados)

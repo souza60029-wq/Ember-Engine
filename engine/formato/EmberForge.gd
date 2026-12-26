@@ -22,7 +22,7 @@ const SLOTS := {
 	"levantando": "levantando_frente", "esquiva": "roll", "ko": "caindo_frente", "parry": "parry",
 	"guarda_quebrada": "guarda_quebrada",
 }
-const PADRAO := {"low_punch": "LP", "low_kick": "LK", "high_punch": "HP", "high_kick": "HK", "blow_off": "BO"}
+const PADRAO := {"light_punch": "LP", "light_kick": "LK", "strong_punch": "SP", "strong_kick": "SK", "blow_off": "BO"}
 const EM_CICLO := ["parado", "afk", "andando_frente", "andando_costas", "agachado", "defesa_neutra", "defesa_alta",
 	"defesa_agachado", "defesa_aerea", "correndo", "stun"]
 # Comandos dos golpes "custom" (a Forge não define): na ordem em que aparecem no arquivo.
@@ -50,7 +50,7 @@ static func _arq(id: String) -> String:
 
 # Converte o texto do .ember e grava os sprites em pasta/sprites/. Devolve {ok, erro, personagem}.
 static func importar_texto(texto: String, pasta: String) -> Dictionary:
-	var bruto: Variant = JSON.parse_string(texto)
+	var bruto: Variant = JSON.parse_string(Formato.migrar_texto(texto))
 	if typeof(bruto) != TYPE_DICTIONARY:
 		return _falha("O arquivo .ember não é um JSON válido.")
 	var raiz: Dictionary = bruto
@@ -754,6 +754,12 @@ static func _move(nome: String, m: Dictionary, arquivos: Dictionary, tamanhos: D
 			# "Repete tudo": a animação inteira (com as repetições de dentro) volta ao começo para sempre.
 			linha = {"cron": [], "loop": linha["cron"]}
 	var props: Array = Formato._props(m.get("props", []))
+	# Tempos escolhidos na Forge para animações de queda e levantar (só as chaves presentes valem).
+	var tempos: Dictionary = {}
+	if typeof(m.get("tempos", null)) == TYPE_DICTIONARY:
+		for kt in ["caido", "acertavel", "levantando"]:
+			if (m["tempos"] as Dictionary).has(kt):
+				tempos[kt] = clampi(int(m["tempos"][kt]), 0, 900)
 	var dano: float = clampf(float(m.get("dano", -1.0)), -1.0, 100.0)
 	return {
 		"solta": solta,
@@ -788,6 +794,7 @@ static func _move(nome: String, m: Dictionary, arquivos: Dictionary, tamanhos: D
 		"input": Formato.normalizar_input(m.get("input", {})),
 		"quick": Formato._quick(m.get("quick", {})),
 		"props": props,
+		"tempos": tempos,
 		"hit": Formato._hit(m.get("hit", {})),
 		"dano": dano,
 		"sprites_ticks": sprites_ticks,

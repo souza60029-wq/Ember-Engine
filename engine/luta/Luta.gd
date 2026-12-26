@@ -16,20 +16,19 @@ const PERSONAGEM_INICIAL := "res://personagens/boneco_treino_1/personagem.json"
 const VIEW_W := 960.0
 const VIEW_H := 540.0
 const FRAMES_KO := 150
-const TECLAS := ["LP", "LK", "HP", "HK", "BO", "ESQ", "QP", "QK", "QB"]
+const TECLAS := ["LP", "LK", "SP", "SK", "BO", "ESQ", "QP", "QK"]
 
 const DPAD_C := Vector2(120.0, 430.0)
 const DPAD_R := 80.0
 const BOTAO_R := 36.0
 const BOTOES := {
-	"HP": Vector2(720.0, 330.0),
+	"SP": Vector2(720.0, 330.0),
 	"BO": Vector2(840.0, 330.0),
 	"LP": Vector2(660.0, 410.0),
-	"HK": Vector2(780.0, 410.0),
+	"SK": Vector2(780.0, 410.0),
 	"LK": Vector2(720.0, 490.0),
 	"ESQ": Vector2(860.0, 470.0),
 	"QP": Vector2(720.0, 250.0),
-	"QB": Vector2(840.0, 250.0),
 	"QK": Vector2(900.0, 400.0),
 }
 const RASTRO_SEG := 0.25
@@ -824,7 +823,7 @@ func _dir_pad(dev: int) -> Vector2:
 func _entrada_pad(dev: int, jogador: int) -> Dictionary:
 	if has_node("/root/Config"):
 		return get_node("/root/Config").entrada_luta(dev, jogador)
-	return {"LP": false, "LK": false, "HP": false, "HK": false, "BO": false, "ESQ": false, "QP": false, "QK": false, "QB": false}
+	return {"LP": false, "LK": false, "SP": false, "SK": false, "BO": false, "ESQ": false, "QP": false, "QK": false}
 
 func _entrada_p1() -> Dictionary:
 	var pad := _entrada_pad(0, 1)
@@ -834,19 +833,18 @@ func _entrada_p1() -> Dictionary:
 		r[k] = bool(pad.get(k, false)) or tocado.has(k)
 	return r
 
-# Combos de toque: LP+LK = ESQ (esquiva), HP+HK = BO (blow off).
-# Também: LP+HP = QP (Quick Punch) e LK+HK = QK (Quick Kick) no controle. Na tela, QP, QK e QB são
-# botões próprios; se HP e QP (ou HK e QK, BO e QB) forem tocados juntos, vale o golpe normal.
+# Combos de toque: LP+LK = ESQ (esquiva), SP+SK = BO (blow off).
+# Também: LP+SP = QP (Quick Punch) e LK+SK = QK (Quick Kick) no controle. Na tela, QP e QK são
+# botões próprios; se SP e QP (ou SK e QK) forem tocados juntos, vale o golpe normal.
 func _logico(raw: Dictionary) -> Dictionary:
 	var lp: bool = bool(raw["LP"])
 	var lk: bool = bool(raw["LK"])
-	var hp: bool = bool(raw["HP"])
-	var hk: bool = bool(raw["HK"])
+	var hp: bool = bool(raw["SP"])
+	var hk: bool = bool(raw["SK"])
 	var bo: bool = bool(raw["BO"])
 	var esq: bool = bool(raw["ESQ"])
 	var qp: bool = bool(raw["QP"]) and not hp
 	var qk: bool = bool(raw["QK"]) and not hk
-	var qb: bool = bool(raw["QB"]) and not bo
 	if hp and hk:
 		bo = true
 		hp = false
@@ -863,7 +861,7 @@ func _logico(raw: Dictionary) -> Dictionary:
 		qk = true
 		lk = false
 		hk = false
-	return {"LP": lp, "LK": lk, "HP": hp, "HK": hk, "BO": bo, "ESQ": esq, "QP": qp, "QK": qk, "QB": qb}
+	return {"LP": lp, "LK": lk, "SP": hp, "SK": hk, "BO": bo, "ESQ": esq, "QP": qp, "QK": qk}
 
 # Botão segurado não repete golpe. Ao iniciar um golpe, ou ao sair de um
 # estado livre e voltar a um livre, os botões ainda segurados ficam mascarados

@@ -16,6 +16,7 @@ signal audio_mudou
 signal camadas_debug_pedido
 
 const ARQUIVO := "user://config.json"
+const Formato = preload("res://engine/formato/Formato.gd")
 const MODOS := ["automatico", "touch", "controle"]
 const IDIOMAS := ["pt", "en"]
 const INTERVALO_CHECAGEM := 0.5
@@ -25,7 +26,7 @@ const HUD_MODOS := ["desligado", "retangulo", "quadrado"]
 const FILTROS_VIDEO := ["nitido", "suave", "nenhum"]
 # Botões do controle que podem ser mapeados, e as funções de luta que podem receber.
 const BOTOES_FISICOS := ["A", "B", "X", "Y", "LB", "RB", "LT", "RT"]
-const FUNCOES := ["LP", "LK", "HP", "HK", "BO", "ESQ", ""]
+const FUNCOES := ["LP", "LK", "SP", "SK", "BO", "ESQ", ""]
 const LIMIAR_GATILHO := 0.5
 
 var modo_escolhido := "automatico"
@@ -223,7 +224,7 @@ func definir_hud_pos(p: Vector2) -> void:
 # ---------- Mapa de botões do controle ----------
 
 static func mapa_padrao() -> Dictionary:
-	return {"A": "LK", "B": "HK", "X": "LP", "Y": "HP", "LB": "ESQ", "RB": "BO", "LT": "", "RT": ""}
+	return {"A": "LK", "B": "SK", "X": "LP", "Y": "SP", "LB": "ESQ", "RB": "BO", "LT": "", "RT": ""}
 
 
 func mapa(jogador: int) -> Dictionary:
@@ -267,7 +268,7 @@ func botao_fisico_apertado(dev: int, botao: String) -> bool:
 
 # Botões de luta apertados no controle "dev", pelo mapa do jogador.
 func entrada_luta(dev: int, jogador: int) -> Dictionary:
-	var r := {"LP": false, "LK": false, "HP": false, "HK": false, "BO": false, "ESQ": false, "QP": false, "QK": false, "QB": false}
+	var r := {"LP": false, "LK": false, "SP": false, "SK": false, "BO": false, "ESQ": false, "QP": false, "QK": false}
 	var m: Dictionary = mapas[jogador]
 	for b in BOTOES_FISICOS:
 		var f: String = str(m.get(b, ""))
@@ -330,7 +331,7 @@ func _checar_modo() -> void:
 func _carregar() -> void:
 	if not FileAccess.file_exists(ARQUIVO):
 		return
-	var dados = JSON.parse_string(FileAccess.get_file_as_string(ARQUIVO))
+	var dados = JSON.parse_string(Formato.migrar_texto(FileAccess.get_file_as_string(ARQUIVO)))
 	if typeof(dados) != TYPE_DICTIONARY:
 		return
 	var m := str(dados.get("modo", "automatico"))

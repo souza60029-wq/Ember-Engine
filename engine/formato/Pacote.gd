@@ -138,7 +138,7 @@ static func previa(caminho: String) -> Dictionary:
 	var texto: String = FileAccess.get_file_as_string(caminho)
 	if not EmberForge.eh_forge(texto):
 		return {"ok": false, "nome": "", "textura": null, "erro": "Esse arquivo .ember não é do Ember Forge."}
-	var bruto: Variant = JSON.parse_string(texto)
+	var bruto: Variant = JSON.parse_string(Formato.migrar_texto(texto))
 	if typeof(bruto) != TYPE_DICTIONARY:
 		return {"ok": false, "nome": "", "textura": null, "erro": "O arquivo .ember não é um JSON válido."}
 	var raiz: Dictionary = bruto
@@ -171,7 +171,7 @@ static func _importar_forge(caminho: String, opcoes: Dictionary = {}) -> Diction
 	var texto: String = FileAccess.get_file_as_string(caminho)
 	if not EmberForge.eh_forge(texto):
 		return _falha("Esse arquivo .ember não é do Ember Forge.")
-	var bruto: Variant = JSON.parse_string(texto)
+	var bruto: Variant = JSON.parse_string(Formato.migrar_texto(texto))
 	if typeof(bruto) == TYPE_DICTIONARY and str(opcoes.get("nome", "")) != "":
 		(bruto as Dictionary)["nome"] = str(opcoes["nome"])
 		texto = JSON.stringify(bruto)
@@ -206,7 +206,7 @@ static func importar_arquivo(caminho: String, opcoes: Dictionary = {}) -> Dictio
 	if not arquivos.has("personagem.json"):
 		zip.close()
 		return _falha("Esse arquivo nao tem um personagem.")
-	var bruto: Variant = JSON.parse_string(zip.read_file("personagem.json").get_string_from_utf8())
+	var bruto: Variant = JSON.parse_string(Formato.migrar_texto(zip.read_file("personagem.json").get_string_from_utf8()))
 	if typeof(bruto) != TYPE_DICTIONARY:
 		zip.close()
 		return _falha("Dados do personagem invalidos.")

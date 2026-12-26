@@ -6,7 +6,7 @@ extends Control
 #   baixo: timeline de sprites (+ quadrado de "som no sprite") e os botões Salvar, Voltar, Impacto, Remover, Testar, Mais.
 # Cada golpe tem a própria timeline. O som é marcado num sprite e toca quando ele aparece
 # (pode haver vários sons no mesmo golpe). Etiqueta de nota nos sprites que têm som.
-# Golpes fixos (LP, LK, HP, HK, BO): só sprites e sons. O comportamento do golpe (tempo, dano, alcance,
+# Golpes fixos (LP, LK, SP, SK, BO): só sprites e sons. O comportamento do golpe (tempo, dano, alcance,
 # movimento, magia, encadeamento...) é feito com BLOCOS (EditorBlocos.gd).
 # PRIORIDADE: o motor testa os golpes de cima para baixo e usa o primeiro que combina.
 # Entrada: Menu.modo_editor = "criar" (novo) ou "editar" (lista de personagens).

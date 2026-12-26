@@ -89,7 +89,7 @@
  },
  "movelist": [
   {
-   "id": "low_punch",
+   "id": "light_punch",
    "nome": "Low punch",
    "categoria": "padrao",
    "categoria_nome": "Golpes padrão",
@@ -104,7 +104,7 @@
    "versao": "unica"
   },
   {
-   "id": "low_kick",
+   "id": "light_kick",
    "nome": "Low kick",
    "categoria": "padrao",
    "categoria_nome": "Golpes padrão",
@@ -119,33 +119,33 @@
    "versao": "unica"
   },
   {
-   "id": "high_punch",
+   "id": "strong_punch",
    "nome": "High punch",
    "categoria": "padrao",
    "categoria_nome": "Golpes padrão",
    "dano": 8.0,
    "comando": {
     "seq": [],
-    "botao": "HP",
+    "botao": "SP",
     "janela_ticks": 20,
     "tolerancia_ticks": 6
    },
-   "comando_texto": "HP",
+   "comando_texto": "SP",
    "versao": "unica"
   },
   {
-   "id": "high_kick",
+   "id": "strong_kick",
    "nome": "High kick",
    "categoria": "padrao",
    "categoria_nome": "Golpes padrão",
    "dano": 8.0,
    "comando": {
     "seq": [],
-    "botao": "HK",
+    "botao": "SK",
     "janela_ticks": 20,
     "tolerancia_ticks": 6
    },
-   "comando_texto": "HK",
+   "comando_texto": "SK",
    "versao": "unica"
   },
   {
@@ -173,7 +173,7 @@
    "dano": 8.0,
    "comando": {
     "seq": [],
-    "botao": "HK",
+    "botao": "SK",
     "janela_ticks": 20,
     "tolerancia_ticks": 6,
     "charge": {
@@ -198,7 +198,7 @@
      3,
      6
     ],
-    "botao": "HP",
+    "botao": "SP",
     "janela_ticks": 24,
     "tolerancia_ticks": 6
    },
@@ -218,7 +218,7 @@
      1,
      4
     ],
-    "botao": "HK",
+    "botao": "SK",
     "janela_ticks": 24,
     "tolerancia_ticks": 6
    },
@@ -236,7 +236,7 @@
      4,
      6
     ],
-    "botao": "HP",
+    "botao": "SP",
     "janela_ticks": 18,
     "tolerancia_ticks": 6
    },
@@ -254,7 +254,7 @@
      2,
      2
     ],
-    "botao": "HP",
+    "botao": "SP",
     "janela_ticks": 18,
     "tolerancia_ticks": 6
    },
@@ -272,7 +272,7 @@
      8,
      2
     ],
-    "botao": "HP",
+    "botao": "SP",
     "janela_ticks": 18,
     "tolerancia_ticks": 6
    },
@@ -310,7 +310,7 @@
      3,
      6
     ],
-    "botao": "HP",
+    "botao": "SP",
     "janela_ticks": 18,
     "tolerancia_ticks": 6
    },
@@ -328,7 +328,7 @@
      6,
      6
     ],
-    "botao": "HP",
+    "botao": "SP",
     "janela_ticks": 18,
     "tolerancia_ticks": 6
    },
@@ -351,15 +351,15 @@
   "hit_mid",
   "caindo_frente",
   "caindo_tras",
-  "caindo_imposing",
-  "rebatido_parede",
+  "caindo_indefeso",
+  "arremessado_parede",
   "rebatido",
   "stun",
-  "low_punch",
-  "low_kick",
-  "high_punch",
+  "light_punch",
+  "light_kick",
+  "strong_punch",
   "charge_hk",
-  "high_kick",
+  "strong_kick",
   "blow_off",
   "bola_de_fogo",
   "bola_parada",
@@ -917,7 +917,7 @@
    },
    "fases": true,
    "nao_quebra": [
-    "low_punch"
+    "light_punch"
    ],
    "derivado_60fps": {
     "startup": 4,
@@ -1742,7 +1742,7 @@
    "trechos": [],
    "travar_em": 1
   },
-  "caindo_imposing": {
+  "caindo_indefeso": {
    "tipo": "Dano",
    "ticks_total": 30,
    "frames": [
@@ -1807,7 +1807,7 @@
    "trechos": [],
    "travar_em": 1
   },
-  "rebatido_parede": {
+  "arremessado_parede": {
    "tipo": "Dano",
    "ticks_total": 54,
    "frames": [
@@ -2075,7 +2075,7 @@
    "loop_de": 0,
    "loop_ate": 1
   },
-  "low_punch": {
+  "light_punch": {
    "tipo": "Padrao",
    "ticks_total": 17,
    "frames": [
@@ -2231,7 +2231,7 @@
    "categoria": "padrao",
    "versao": "unica"
   },
-  "low_kick": {
+  "light_kick": {
    "tipo": "Padrao",
    "ticks_total": 17,
    "frames": [
@@ -2362,7 +2362,7 @@
    "categoria": "padrao",
    "versao": "unica"
   },
-  "high_punch": {
+  "strong_punch": {
    "tipo": "Padrao",
    "ticks_total": 17,
    "frames": [
@@ -2483,7 +2483,7 @@
    "trechos": [],
    "input": {
     "seq": [],
-    "botao": "HP",
+    "botao": "SP",
     "janela_ticks": 20,
     "tolerancia_ticks": 6
    },
@@ -2496,7 +2496,7 @@
    "condicoes": [
     {
      "k": "depois_de",
-     "golpe": "low_punch",
+     "golpe": "light_punch",
      "de": 1,
      "ate": -1,
      "apos_ticks": 10
@@ -2627,7 +2627,7 @@
    "trechos": [],
    "input": {
     "seq": [],
-    "botao": "HK",
+    "botao": "SK",
     "janela_ticks": 20,
     "tolerancia_ticks": 6,
     "charge": {
@@ -2657,7 +2657,7 @@
    "categoria": "super_move",
    "versao": "unica"
   },
-  "high_kick": {
+  "strong_kick": {
    "tipo": "Padrao",
    "ticks_total": 17,
    "frames": [
@@ -2764,7 +2764,7 @@
    "trechos": [],
    "input": {
     "seq": [],
-    "botao": "HK",
+    "botao": "SK",
     "janela_ticks": 20,
     "tolerancia_ticks": 6
    },
@@ -3062,7 +3062,7 @@
      3,
      6
     ],
-    "botao": "HP",
+    "botao": "SP",
     "janela_ticks": 24,
     "tolerancia_ticks": 6
    },
@@ -3225,7 +3225,7 @@
      1,
      4
     ],
-    "botao": "HK",
+    "botao": "SK",
     "janela_ticks": 24,
     "tolerancia_ticks": 6
    },
@@ -3362,7 +3362,7 @@
      6,
      6
     ],
-    "botao": "HP",
+    "botao": "SP",
     "janela_ticks": 18,
     "tolerancia_ticks": 6
    },
@@ -3495,7 +3495,7 @@
      4,
      6
     ],
-    "botao": "HP",
+    "botao": "SP",
     "janela_ticks": 18,
     "tolerancia_ticks": 6
    },
@@ -3628,7 +3628,7 @@
      2,
      2
     ],
-    "botao": "HP",
+    "botao": "SP",
     "janela_ticks": 18,
     "tolerancia_ticks": 6
    },
@@ -3761,7 +3761,7 @@
      8,
      2
     ],
-    "botao": "HP",
+    "botao": "SP",
     "janela_ticks": 18,
     "tolerancia_ticks": 6
    },
@@ -3894,7 +3894,7 @@
      3,
      6
     ],
-    "botao": "HP",
+    "botao": "SP",
     "janela_ticks": 18,
     "tolerancia_ticks": 6
    },
