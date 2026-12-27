@@ -1,3 +1,13 @@
+# Patch da Engine 0.14.12 — acertável separado, imunidade, tremida da câmera, parede fixa no limite da câmera
+
+Não foi compilado nem rodado (sem Godot aqui): só revisão manual.
+
+- **Acertável** deixou de ser fase: é uma marca por sprite (`acertavel: true`), independente de Caindo/Caído. Arquivos antigos com `fase: "acertavel"` viram caído + acertável.
+- **Imunidade:** marca por sprite (`imune: true`) em qualquer estado ou golpe. Nos sprites marcados não leva golpe, projétil nem agarrão (`Personagem.imune_agora`).
+- **Tremida da câmera:** campo `tremida` {forca px, ticks, de} em qualquer move; começa ao chegar no sprite `de` e dura `ticks`. Desloca só o desenho da câmera.
+- **Wall:** a parede é a borda visível da câmera (zoom aberto, margem incluída, limitada à sala) no momento do golpe e não anda mais até o personagem levantar (`_wall_x`).
+- Testes: `_testar_patch38`.
+
 # Patch da Engine 0.14.11 — chão 7% mais baixo
 
 `CHAO_Y` 475 → 512 (desceu ~7% de 528). Teste do chão atualizado (pés a 28 px da borda). Não foi compilado nem rodado.

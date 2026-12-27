@@ -177,6 +177,7 @@ func _physics_process(_delta: float) -> void:
 	_limitar_distancia()
 	_atualizar_camera()
 	_atualizar_zoom_fx()
+	_atualizar_tremida()
 	if _modo_treino:
 		treino.passo(self)
 	if cpu.nivel > 0:
@@ -943,7 +944,7 @@ func _resolver_agarrao(atk, dfn) -> void:
 	var tb: Array = atk.throw_rects()
 	if tb.is_empty() or dfn.no_chao:
 		return
-	if dfn.esquivando_invulneravel() or dfn.estado in [Personagem.Estado.LEVANTANDO, Personagem.Estado.CAIDO, Personagem.Estado.PARRY, Personagem.Estado.KO]:
+	if dfn.imune_agora() or dfn.esquivando_invulneravel() or dfn.estado in [Personagem.Estado.LEVANTANDO, Personagem.Estado.CAIDO, Personagem.Estado.PARRY, Personagem.Estado.KO]:
 		return
 	if not _alguma_colide(tb, [dfn.corpo_rect()]):
 		return
@@ -1082,7 +1083,19 @@ func _definir_paredes() -> void:
 # Canto de cima e à esquerda da área vista, no mundo. A base da tela fica presa à base do cenário.
 func _cam_canto() -> Vector2:
 	var z: float = _zoom_visivel()
-	return Vector2(_cam_x - VIEW_W / z * 0.5, VIEW_H * (1.0 - 1.0 / z))
+	return Vector2(_cam_x - VIEW_W / z * 0.5, VIEW_H * (1.0 - 1.0 / z)) + _tremida_off
+
+
+# Tremida da câmera (bloco Tremida da Forge): desloca só o desenho; as paredes e os lutadores não são afetados.
+var _tremida_off: Vector2 = Vector2.ZERO
+
+
+func _atualizar_tremida() -> void:
+	var f: float = maxf(p1.tremida_tick(), p2.tremida_tick())
+	if f <= 0.0:
+		_tremida_off = Vector2.ZERO
+		return
+	_tremida_off = Vector2(randf_range(-f, f), randf_range(-f, f))
 
 
 # Zoom que aparece na tela: o da câmera (que enquadra os dois) mais o efeito de zoom dos golpes.

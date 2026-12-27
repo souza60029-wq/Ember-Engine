@@ -469,6 +469,13 @@ static func _desloc(v: Variant, mapa: Dictionary) -> Dictionary:
 	return r
 
 
+# Tremida da câmera: {forca (px do mundo), ticks (duração), de (quadro da Forge em que começa)}. Vazio = sem tremida.
+static func _tremida(v: Variant) -> Dictionary:
+	if typeof(v) != TYPE_DICTIONARY:
+		return {}
+	return {"forca": clampf(float(v.get("forca", 8.0)), 0.0, 200.0), "ticks": clampi(int(v.get("ticks", 12)), 1, 600), "de": maxi(int(v.get("de", 0)), 0)}
+
+
 # Zoom da câmera do golpe: {modo 0 in / 1 out, intens (fração: 0,3 = 30%), de, ate (quadros da engine), mantem, curva}. Vazio = sem zoom.
 static func _zoom(v: Variant, mapa: Dictionary) -> Dictionary:
 	if typeof(v) != TYPE_DICTIONARY:
@@ -669,7 +676,7 @@ static func _move(nome: String, m: Dictionary, arquivos: Dictionary, tamanhos: D
 				off_x = clampi(int((of as Dictionary).get("x", 0)), -2000, 2000)
 				off_y = clampi(int((of as Dictionary).get("y", 0)), -2000, 2000)
 			offsets.append(Vector2i(-off_x if espelha else off_x, off_y))
-			frames.append({"i": idx, "dy": 0, "dx": 0, "sprite": arquivos[sid], "w": tam.x, "h": tam.y, "ticks": ticks, "fase": str(fr.get("fase", "")), "impacto": bool(fr.get("impacto_parede", false)),
+			frames.append({"i": idx, "dy": 0, "dx": 0, "sprite": arquivos[sid], "w": tam.x, "h": tam.y, "ticks": ticks, "fase": ("caido" if str(fr.get("fase", "")) == "acertavel" else str(fr.get("fase", ""))), "imune": bool(fr.get("imune", false)), "fi": int(fr.get("i", idx)), "acertavel": (bool(fr.get("acertavel", false)) or str(fr.get("fase", "")) == "acertavel"), "impacto": bool(fr.get("impacto_parede", false)),
 				"boxes": boxes, "magia": magia, "tags": tags, "proximo": _proximo(fr.get("proximo", null)),
 				"sons": _sons_frame(fr.get("sons", null), sons_arq)})
 			for k in range(ticks):
@@ -795,6 +802,7 @@ static func _move(nome: String, m: Dictionary, arquivos: Dictionary, tamanhos: D
 		"quick": Formato._quick(m.get("quick", {})),
 		"props": props,
 		"tempos": tempos,
+		"tremida": _tremida(m.get("tremida", null)),
 		"hit": Formato._hit(m.get("hit", {})),
 		"dano": dano,
 		"sprites_ticks": sprites_ticks,

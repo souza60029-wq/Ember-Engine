@@ -158,6 +158,7 @@ var _wall_fase: int = 0             # wall: 0 = voando até a parede, 1 = grudad
 var _wall_grudado: int = 0          # ticks grudado na parede, no último sprite do arremesso
 var _wall_desc: int = 0             # velocidade da descida até o chão, px/s (0 = o tempo da animação caindo_indefeso)
 var _wall_dir: float = 1.0          # lado da parede (+1 direita, -1 esquerda)
+var _wall_x: float = LIMITE_DIR     # posição da parede do wall: a borda visível da câmera NO MOMENTO do golpe; não anda depois
 var _wall_tc: int = 0               # ticks de voo até bater na parede
 var _wall_t0: int = 0               # `tempo` em que começou a animação da fase atual
 var _wall_prox: float = 0.0         # 0 a 1: quão perto da parede estava (altura da volta do ricochete)
@@ -948,7 +949,7 @@ func _ticks_fase(nome: String, fase: String) -> int:
 	var total: int = 0
 	var achou: bool = false
 	for fr in m.get("frames", []):
-		if str(fr.get("fase", "")) == fase:
+		if (bool(fr.get("acertavel", false)) if fase == "acertavel" else str(fr.get("fase", "")) == fase):
 			total += int(fr.get("ticks", 1))
 			achou = true
 	return total if achou else -1
@@ -975,6 +976,63 @@ func _fase_atual() -> String:
 	if i < 0 or i >= frames.size():
 		return ""
 	return str(frames[i].get("fase", ""))
+
+
+# Imunidade (marca por sprite feita na Forge): neste sprite não leva golpe, projétil nem agarrão. Vale em qualquer estado ou golpe.
+func imune_agora() -> bool:
+	if forge.is_empty():
+		return false
+	var m: Dictionary = (forge.get("moves", {}) as Dictionary).get(nome_move(), {})
+	if m.is_empty():
+		return false
+	var i: int = _indice_forge(m)
+	var frames: Array = m.get("frames", [])
+	return i >= 0 and i < frames.size() and bool(frames[i].get("imune", false))
+
+
+# Tremida da câmera pedida pela animação em andamento (bloco Tremida da Forge): começa ao chegar no sprite escolhido e dura `ticks`.
+# Devolve a força (px do mundo) enquanto está tremendo; 0 fora disso. A Luta chama uma vez por tick.
+var _trem_mv: String = ""
+var _trem_feito: bool = false
+var _trem_t: int = 0
+var _trem_forca: float = 0.0
+
+
+func tremida_tick() -> float:
+	if not forge.is_empty():
+		var nome: String = nome_move()
+		var m: Dictionary = (forge.get("moves", {}) as Dictionary).get(nome, {})
+		var tr: Dictionary = m.get("tremida", {}) if not m.is_empty() else {}
+		if nome != _trem_mv:
+			_trem_mv = nome
+			_trem_feito = false
+		if not tr.is_empty():
+			var i: int = _indice_forge(m)
+			var frames: Array = m.get("frames", [])
+			if i >= 0 and i < frames.size():
+				var fi: int = int(frames[i].get("fi", i))
+				if fi < int(tr["de"]):
+					_trem_feito = false
+				elif not _trem_feito:
+					_trem_feito = true
+					_trem_t = int(tr["ticks"])
+					_trem_forca = float(tr["forca"])
+	if _trem_t > 0:
+		_trem_t -= 1
+		return _trem_forca
+	return 0.0
+
+
+# Acertável é uma marca à parte da fase: o sprite que está na tela agora é acertável?
+func _acertavel_agora() -> bool:
+	if forge.is_empty():
+		return false
+	var m: Dictionary = (forge.get("moves", {}) as Dictionary).get(nome_move(), {})
+	if m.is_empty():
+		return false
+	var i: int = _indice_forge(m)
+	var frames: Array = m.get("frames", [])
+	return i >= 0 and i < frames.size() and bool(frames[i].get("acertavel", false))
 
 
 func _t_caido(blowoff: bool) -> int:
@@ -2369,14 +2427,14 @@ func hitbox_rect() -> Rect2:
 
 
 func resultado_para(g: Dictionary) -> String:
-	if esquivando_invulneravel() or estado == Estado.LEVANTANDO or estado == Estado.KO or estado == Estado.PARRY:
+	if imune_agora() or esquivando_invulneravel() or estado == Estado.LEVANTANDO or estado == Estado.KO or estado == Estado.PARRY:
 		return "nada"
 	var antichao: bool = g["antichao"]
 	if estado == Estado.CAIDO:
 		var qd: Dictionary = _cfg("queda")
 		if _ticks_fase(nome_move(), "acertavel") >= 0:
 			# Sprites marcados como Acertável na Forge: só pode ser acertado caído enquanto um deles está na tela.
-			if _fase_atual() != "acertavel":
+			if not _acertavel_agora():
 				return "nada"
 		else:
 			var lim: int = -1 if qd.is_empty() else int(qd["acertavel"])
@@ -2502,9 +2560,10 @@ func receber_acerto(g: Dictionary, dano: float) -> void:
 		vel.x = 0.0 if era_caido else _empurrao_base() * 120.0
 		if parede:
 			var dir: float = _direcao_para_longe()
-			# Wall/ricochete vão até o ÚLTIMO limite da sala, não até a borda da câmera.
-			var pe2: float = LIMITE_ESQ
-			var pd2: float = LIMITE_DIR
+			# A parede é a borda visível da câmera (zoom aberto) no momento do golpe, limitada à sala. Fica fixa:
+			# a câmera pode mexer depois, mas esta parede não se move até ele levantar.
+			var pe2: float = maxf(parede_esq, LIMITE_ESQ)
+			var pd2: float = minf(parede_dir, LIMITE_DIR)
 			_wall = true
 			duracao = _t_parede()
 			_ricochete = _tem_prop(g, "ricochete")
@@ -2524,6 +2583,7 @@ func receber_acerto(g: Dictionary, dano: float) -> void:
 			_wall_desc = int(qw.get("parede_desc", 0)) if not qw.is_empty() else 0
 			_wall_fase = 0
 			_wall_dir = dir
+			_wall_x = pd2 if dir > 0.0 else pe2
 			_wall_t0 = tempo
 			_wall_tc = tc
 			_lancar_voo_parede(pd2 if dir > 0.0 else pe2, tc, ponto_w if ponto_w > 0.0 else 90.0)
@@ -2628,7 +2688,7 @@ func _lancar_voo_parede(parede_x: float, frames: int, ponto: float) -> void:
 func _bater_na_parede() -> void:
 	_wall_fase = 1
 	_wall_t0 = tempo
-	pos.x = LIMITE_DIR if _wall_dir > 0.0 else LIMITE_ESQ
+	pos.x = _wall_x
 	vel = Vector2.ZERO
 	_grav = 0.0
 	if _ricochete:
@@ -2774,7 +2834,11 @@ func _aplicar_fisica() -> void:
 	if estado != Estado.LEVANTANDO:
 		_lev_da_parede = false
 	if (_wall and (estado == Estado.CAIDO or estado == Estado.KO)) or _lev_da_parede:
-		pos.x = clampf(pos.x, LIMITE_ESQ, LIMITE_DIR)   # voo de wall/ricochete: só o limite da sala segura, não a câmera
+		# voo de wall/ricochete: segura na parede fixa do momento do golpe (a câmera não mexe nela)
+		if _wall_dir > 0.0:
+			pos.x = clampf(pos.x, LIMITE_ESQ, _wall_x)
+		else:
+			pos.x = clampf(pos.x, _wall_x, LIMITE_DIR)
 	else:
 		pos.x = clampf(pos.x, maxf(parede_esq, LIMITE_ESQ), minf(parede_dir, LIMITE_DIR))
 

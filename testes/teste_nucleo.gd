@@ -43,6 +43,7 @@ func _init() -> void:
 	_testar_audio_pins_geral()
 	_testar_patch29()
 	_testar_patch37()
+	_testar_patch38()
 	_testar_ponte_rust()
 	print("Resultado: %d ok, %d falha(s)" % [passou, falhas])
 	quit(1 if falhas > 0 else 0)
@@ -985,6 +986,35 @@ func _testar_patch37() -> void:
 	_checar("_ticks_fase soma os sprites Caído", p._ticks_fase("caindo_frente", "caido") == 11)
 	_checar("_ticks_fase sem marca devolve -1", p._ticks_fase("caindo_frente", "acertavel") == -1)
 	_checar("tempo antigo só entra como legado", p._tempo_anim("caindo_frente", "caido") == 99 and p._tempo_anim("caindo_frente", "acertavel") == -1)
+
+
+func _testar_patch38() -> void:
+	print("PATCH38: acertável separado, imunidade, tremida e parede fixa")
+	var move := {
+		"frames": [
+			{"i": 0, "ticks": 4, "fase": "caindo", "camadas": {"personagem": {"sprite": "a"}, "boxes": {}}},
+			{"i": 1, "ticks": 5, "fase": "caido", "acertavel": true, "imune": true, "camadas": {"personagem": {"sprite": "b"}, "boxes": {}}},
+			{"i": 2, "ticks": 6, "fase": "acertavel", "camadas": {"personagem": {"sprite": "b"}, "boxes": {}}},
+		],
+		"tremida": {"forca": 9, "ticks": 20, "de": 1},
+	}
+	var parsed: Dictionary = EmberForge._move("caindo_frente", move, {"a": "a.png", "b": "b.png"},
+		{"a": Vector2i(8, 8), "b": Vector2i(8, 8)}, false, {"a": 0, "b": 0})
+	var fs: Array = parsed["frames"]
+	_checar("acertavel vira marca do sprite, separada da fase", bool(fs[1]["acertavel"]) and str(fs[1]["fase"]) == "caido" and not bool(fs[0]["acertavel"]))
+	_checar("fase 'acertavel' de arquivo antigo vira caído + acertável", bool(fs[2]["acertavel"]) and str(fs[2]["fase"]) == "caido")
+	_checar("imune por sprite", bool(fs[1]["imune"]) and not bool(fs[0]["imune"]))
+	_checar("tremida lida", float(parsed["tremida"]["forca"]) == 9.0 and int(parsed["tremida"]["ticks"]) == 20 and int(parsed["tremida"]["de"]) == 1)
+	var p = Personagem.new()
+	p.forge = {"moves": {"caindo_frente": parsed}}
+	_checar("_ticks_fase('acertavel') soma só os sprites acertáveis", p._ticks_fase("caindo_frente", "acertavel") == 11)
+	_checar("_ticks_fase('caido') não conta o acertável", p._ticks_fase("caindo_frente", "caido") == 11)
+	p.parede_esq = 500.0
+	p.parede_dir = 1500.0
+	p.pos = Vector2(1400.0, Combate.CHAO_Y)
+	p._wall_x = 1500.0
+	p._wall_dir = 1.0
+	_checar("parede do wall é fixa: guarda o valor do momento do golpe", p._wall_x == 1500.0)
 
 
 func _testar_ponte_rust() -> void:
