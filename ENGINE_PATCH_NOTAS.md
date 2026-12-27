@@ -1,3 +1,11 @@
+# Patch da Engine 0.14.13 — fluxo do wall completo (caindo_indefeso inteiro → Caído → levantando_frente) e Acertável por ticks
+
+Não foi compilado nem rodado (sem Godot aqui): só revisão manual.
+
+- Ao pousar da descida do wall, não levanta mais na hora: termina de tocar TODOS os sprites de queda do `caindo_indefeso` (sem pular nenhum; no ar segura no último sprite de queda), fica no sprite Caído pelo tempo caído (soma dos sprites Caído ou Padrões) e só então levanta.
+- Depois do `caindo_indefeso` o levantar é sempre `levantando_frente` (a escolha frente/costas do golpe é ignorada no wall). O tempo do levantar vem dos Padrões ou dos próprios do personagem.
+- Acertável por sprite com limite opcional `acertavel_ticks` (0 = sprite todo; N = só os N primeiros ticks dele).
+
 # Patch da Engine 0.14.12 — acertável separado, imunidade, tremida da câmera, parede fixa no limite da câmera
 
 Não foi compilado nem rodado (sem Godot aqui): só revisão manual.

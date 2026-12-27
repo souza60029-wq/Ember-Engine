@@ -158,6 +158,8 @@ var _wall_fase: int = 0             # wall: 0 = voando até a parede, 1 = grudad
 var _wall_grudado: int = 0          # ticks grudado na parede, no último sprite do arremesso
 var _wall_desc: int = 0             # velocidade da descida até o chão, px/s (0 = o tempo da animação caindo_indefeso)
 var _wall_dir: float = 1.0          # lado da parede (+1 direita, -1 esquerda)
+var _wall_t_caido: int = 0          # wall, fase 3 (no chão): tick em que começa o estágio Caído (depois de tocar todos os sprites de queda)
+var _ult_t: int = 0                 # último tick de animação calculado por _indice_forge (para Acertável por ticks)
 var _wall_x: float = LIMITE_DIR     # posição da parede do wall: a borda visível da câmera NO MOMENTO do golpe; não anda depois
 var _wall_tc: int = 0               # ticks de voo até bater na parede
 var _wall_t0: int = 0               # `tempo` em que começou a animação da fase atual
@@ -522,11 +524,29 @@ func _indice_forge(m: Dictionary, nome_f: String = "") -> int:
 			t = n - 1
 		else:
 			t = tempo - _wall_t0
+			if _wall_fase >= 2:
+				# caindo_indefeso toca TODOS os sprites de queda, sem pular nenhum, e só então fica no sprite Caído.
+				var nc: int = _n_caindo(m)
+				if _wall_fase == 2:
+					t = mini(t, maxi(nc - 1, 0))          # ainda no ar: segura no último sprite de queda
+				elif tempo >= _wall_t_caido:
+					t = nc + (tempo - _wall_t_caido)       # no chão: estágio Caído (fica no sprite até acabar o tempo)
 	elif bool(m.get("usa_trechos", false)):
 		t = _anim_t
 	else:
 		t = tempo
+	_ult_t = t
 	return _idx_cron(m, t)
+
+
+# Quantos ticks da animação são de queda (antes do primeiro sprite marcado Caído; sem marcas, a animação toda).
+func _n_caindo(m: Dictionary) -> int:
+	var cron: Array = m["cron"]
+	var frames: Array = m["frames"]
+	for t in range(cron.size()):
+		if str(frames[int(cron[t])].get("fase", "")) == "caido":
+			return t
+	return cron.size()
 
 
 func _rects_forge(f: Dictionary, tipo: String, origem: Vector2 = Vector2.INF) -> Array:
@@ -1032,7 +1052,17 @@ func _acertavel_agora() -> bool:
 		return false
 	var i: int = _indice_forge(m)
 	var frames: Array = m.get("frames", [])
-	return i >= 0 and i < frames.size() and bool(frames[i].get("acertavel", false))
+	if i < 0 or i >= frames.size() or not bool(frames[i].get("acertavel", false)):
+		return false
+	var lim: int = int(frames[i].get("acertavel_ticks", 0))   # 0 = o sprite todo; N = só os N primeiros ticks dele
+	if lim <= 0:
+		return true
+	var cron: Array = m["cron"]
+	var k: int = mini(_ult_t, cron.size() - 1)
+	var ini: int = k
+	while ini > 0 and int(cron[ini - 1]) == int(cron[k]):
+		ini -= 1
+	return _ult_t - ini < lim
 
 
 func _t_caido(blowoff: bool) -> int:
@@ -2305,7 +2335,12 @@ func _processar_caido(apertados: Dictionary) -> void:
 		vel.x = 0.0
 		return
 	if tempo >= duracao and not arremessado:
-		_iniciar_levantar(costas_agora)
+		if _wall and _wall_fase == 3:
+			_lev_forca = "frente"   # depois do caindo_indefeso o levantar é sempre o levantando_frente
+			_iniciar_levantar(false)
+			_lev_da_parede = true
+		else:
+			_iniciar_levantar(costas_agora)
 
 
 # Começa a animação de levantar. O levantar escolhido na Forge (frente/costas) vale; sem escolha, o da queda.
@@ -2816,8 +2851,14 @@ func _aplicar_fisica() -> void:
 			if arremessado:
 				arremessado = false
 				vel.x = 0.0
-				if _wall and _wall_fase >= 1:
-					# Chegou ao chão ao fim do caindo_indefeso: toca o levantar escolhido na Forge.
+				if _wall and _wall_fase == 2:
+					# Chegou ao chão: termina de tocar os sprites de queda e fica no Caído pelo tempo caído; só então levanta.
+					_wall_fase = 3
+					var mi: Dictionary = move_resolvido("caindo_indefeso")
+					var nc2: int = 0 if mi.is_empty() or bool(mi.get("dinamico", false)) else _n_caindo(mi)
+					_wall_t_caido = maxi(tempo, _wall_t0 + nc2)
+					duracao = _wall_t_caido + _t_caido(false)
+				elif _wall and _wall_fase >= 1:
 					_iniciar_levantar()
 					_lev_da_parede = true
 				elif _ricochete:

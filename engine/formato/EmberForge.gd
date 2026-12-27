@@ -676,7 +676,7 @@ static func _move(nome: String, m: Dictionary, arquivos: Dictionary, tamanhos: D
 				off_x = clampi(int((of as Dictionary).get("x", 0)), -2000, 2000)
 				off_y = clampi(int((of as Dictionary).get("y", 0)), -2000, 2000)
 			offsets.append(Vector2i(-off_x if espelha else off_x, off_y))
-			frames.append({"i": idx, "dy": 0, "dx": 0, "sprite": arquivos[sid], "w": tam.x, "h": tam.y, "ticks": ticks, "fase": ("caido" if str(fr.get("fase", "")) == "acertavel" else str(fr.get("fase", ""))), "imune": bool(fr.get("imune", false)), "fi": int(fr.get("i", idx)), "acertavel": (bool(fr.get("acertavel", false)) or str(fr.get("fase", "")) == "acertavel"), "impacto": bool(fr.get("impacto_parede", false)),
+			frames.append({"i": idx, "dy": 0, "dx": 0, "sprite": arquivos[sid], "w": tam.x, "h": tam.y, "ticks": ticks, "fase": ("caido" if str(fr.get("fase", "")) == "acertavel" else str(fr.get("fase", ""))), "imune": bool(fr.get("imune", false)), "acertavel_ticks": clampi(int(fr.get("acertavel_ticks", 0)), 0, 900), "fi": int(fr.get("i", idx)), "acertavel": (bool(fr.get("acertavel", false)) or str(fr.get("fase", "")) == "acertavel"), "impacto": bool(fr.get("impacto_parede", false)),
 				"boxes": boxes, "magia": magia, "tags": tags, "proximo": _proximo(fr.get("proximo", null)),
 				"sons": _sons_frame(fr.get("sons", null), sons_arq)})
 			for k in range(ticks):

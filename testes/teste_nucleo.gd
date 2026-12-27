@@ -1009,6 +1009,7 @@ func _testar_patch38() -> void:
 	p.forge = {"moves": {"caindo_frente": parsed}}
 	_checar("_ticks_fase('acertavel') soma só os sprites acertáveis", p._ticks_fase("caindo_frente", "acertavel") == 11)
 	_checar("_ticks_fase('caido') não conta o acertável", p._ticks_fase("caindo_frente", "caido") == 11)
+	_checar("_n_caindo: ticks de queda antes do primeiro Caído", p._n_caindo(parsed) == 4)
 	p.parede_esq = 500.0
 	p.parede_dir = 1500.0
 	p.pos = Vector2(1400.0, Combate.CHAO_Y)
