@@ -158,7 +158,6 @@ var _wall_fase: int = 0             # wall: 0 = voando até a parede, 1 = grudad
 var _wall_grudado: int = 0          # ticks grudado na parede, no último sprite do arremesso
 var _wall_desc: int = 0             # velocidade da descida até o chão, px/s (0 = o tempo da animação caindo_indefeso)
 var _wall_dir: float = 1.0          # lado da parede (+1 direita, -1 esquerda)
-var cam_x: float = 1440.0           # centro da câmera (a Luta atualiza a cada tick); a parede do wall nasce dele
 var _wall_t_caido: int = 0          # wall, fase 3 (no chão): tick em que começa o estágio Caído (depois de tocar todos os sprites de queda)
 var _ult_t: int = 0                 # último tick de animação calculado por _indice_forge (para Acertável por ticks)
 var _wall_x: float = LIMITE_DIR     # posição da parede do wall: a borda visível da câmera NO MOMENTO do golpe; não anda depois
@@ -2596,13 +2595,14 @@ func receber_acerto(g: Dictionary, dano: float) -> void:
 		vel.x = 0.0 if era_caido else _empurrao_base() * 120.0
 		if parede:
 			var dir: float = _direcao_para_longe()
-			# A parede é a borda do zoom out máximo, centrada na câmera de agora, limitada à sala. Fica fixa:
+			# A parede está a distância máxima do zoom out de quem bateu, limitada à sala. Fica fixa:
 			# a câmera pode mexer depois, mas esta parede não se move até ele levantar.
-			# A parede fica na borda do ZOOM OUT MÁXIMO (tela inteira) ao redor do centro da câmera de agora, com a mesma
-			# margem dos lutadores, mesmo que o zoom atual esteja mais fechado.
-			var meia_max: float = Combate.LARGURA_VISAO / Combate.ZOOM_MIN * 0.5 - Combate.MARGEM_TELA / Combate.ZOOM_MIN
-			var pe2: float = maxf(cam_x - meia_max, LIMITE_ESQ)
-			var pd2: float = minf(cam_x + meia_max, LIMITE_DIR)
+			# A parede é o ponto mais longe que o zoom out máximo permite entre os dois lutadores: a distância máxima de
+			# quem bateu (a mesma da câmera aberta no máximo, com a margem da tela), limitada à sala.
+			var dist_max: float = Combate.LARGURA_VISAO / Combate.ZOOM_MIN - 2.0 * Combate.MARGEM_TELA
+			var ox: float = oponente.pos.x if oponente != null else pos.x
+			var pe2: float = minf(maxf(ox - dist_max, LIMITE_ESQ), pos.x)
+			var pd2: float = maxf(minf(ox + dist_max, LIMITE_DIR), pos.x)
 			_wall = true
 			duracao = _t_parede()
 			_ricochete = _tem_prop(g, "ricochete")

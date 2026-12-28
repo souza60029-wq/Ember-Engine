@@ -1,3 +1,10 @@
+# Patch da Engine 0.14.15 — parede do wall na distância máxima do zoom out
+
+Não foi compilado nem rodado (sem Godot aqui): só revisão manual.
+
+- A parede do wall agora fica na **distância máxima entre os dois lutadores** que o zoom out máximo permite (`LARGURA_VISAO / ZOOM_MIN − 2 × MARGEM_TELA` = 740 px), contada a partir de quem bateu, limitada à sala e fixada no momento do golpe. A versão 0.14.14 usava a borda do zoom out centrada na câmera, o que ainda deixava o personagem perto de quem bateu.
+- Removido o `cam_x` que a 0.14.14 passava da Luta ao personagem (não é mais usado).
+
 # Patch da Engine 0.14.14 — parede do wall no zoom out máximo
 
 Não foi compilado nem rodado (sem Godot aqui): só revisão manual.
