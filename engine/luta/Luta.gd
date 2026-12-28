@@ -1078,6 +1078,7 @@ func _definir_paredes() -> void:
 	for p in [p1, p2]:
 		p.parede_esq = esq
 		p.parede_dir = dir
+		p.cam_x = _cam_x
 
 
 # Canto de cima e à esquerda da área vista, no mundo. A base da tela fica presa à base do cenário.

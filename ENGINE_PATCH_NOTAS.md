@@ -1,3 +1,10 @@
+# Patch da Engine 0.14.14 — parede do wall no zoom out máximo
+
+Não foi compilado nem rodado (sem Godot aqui): só revisão manual.
+
+- A parede do wall agora é a borda do **zoom out máximo** (tela inteira, `Combate.LARGURA_VISAO` com `ZOOM_MIN`, mesma margem dos lutadores), centrada na câmera no momento do golpe e limitada à sala. Antes era a borda do zoom de agora, que ficava perto quando o zoom estava fechado. Ela continua fixa até ele levantar.
+- `Combate.LARGURA_VISAO` (960) novo; a Luta passa o centro da câmera (`cam_x`) aos personagens a cada tick.
+
 # Patch da Engine 0.14.13 — fluxo do wall completo (caindo_indefeso inteiro → Caído → levantando_frente) e Acertável por ticks
 
 Não foi compilado nem rodado (sem Godot aqui): só revisão manual.

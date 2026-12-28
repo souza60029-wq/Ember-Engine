@@ -45,6 +45,7 @@ const LIMITE_DIR: float = 2680.0
 const ZONA_PAREDE: float = 400.0   # a menos disso da parede o Blow Off arremessa contra ela
 
 # Câmera de luta: acompanha o meio dos dois e dá zoom conforme a distância entre eles.
+const LARGURA_VISAO: float = 960.0   # largura da tela no mundo com zoom 1 (o mesmo VIEW_W da Luta)
 const ZOOM_MIN: float = 1.0        # longe: a tela inteira (960 de largura)
 # >>> ZOOM PADRÃO DA CÂMERA: ZOOM_MAX é o mais perto que a câmera chega quando a Forge não mexe no zoom.
 # Número menor = câmera mais afastada (1.0 = tela inteira, o mais longe possível). Era 1.3, agora 1.12.
