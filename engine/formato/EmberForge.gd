@@ -723,7 +723,7 @@ static func _move(nome: String, m: Dictionary, arquivos: Dictionary, tamanhos: D
 	var lista_conds: Variant = m.get("condicoes", [])
 	if typeof(lista_conds) == TYPE_ARRAY:
 		for c in lista_conds:
-			if typeof(c) == TYPE_DICTIONARY and ["no_ar", "no_chao", "em_pe", "agachado", "depois_de", "depois_de_acertar"].has(str(c.get("k", ""))):
+			if typeof(c) == TYPE_DICTIONARY and ["no_ar", "no_chao", "em_pe", "agachado", "depois_de", "depois_de_acertar", "distancia"].has(str(c.get("k", ""))):
 				conds.append({"k": str(c["k"]), "golpe": str(c.get("golpe", "")), "de": maxi(int(c.get("de", 0)), 0),
 					"ate": int(c.get("ate", -1)), "apos_ticks": maxi(int(c.get("apos_ticks", 0)), 0)})
 	var der: Dictionary = {"startup": 0, "active": 0, "recovery": 0}

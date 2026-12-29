@@ -798,7 +798,22 @@ func _condicoes_ok(g: Dictionary) -> bool:
 			"depois_de", "depois_de_acertar":
 				if not _depois_de_ok(c):
 					return false
+			"distancia":
+				if not _distancia_ok(c):
+					return false
 	return true
+
+
+# Condição "adversário a X de distância": distância horizontal entre os dois personagens (pé a pé), em px do sprite da
+# Forge (x escala física). "de" = mínimo; "ate" = máximo (-1 = sem limite). Sem adversário, não vale.
+func _distancia_ok(c: Dictionary) -> bool:
+	if oponente == null:
+		return false
+	var d: float = absf(oponente.pos.x - pos.x)
+	if d < float(c.get("de", 0)) * escala_fisica:
+		return false
+	var mx: int = int(c.get("ate", -1))
+	return mx < 0 or d <= float(mx) * escala_fisica
 
 
 # Quanto o golpe exige da situação do personagem: serve de desempate entre golpes com o mesmo comando.
@@ -806,7 +821,7 @@ func _peso_condicoes(g: Dictionary) -> int:
 	var p: int = 0
 	for c in g.get("condicoes", []):
 		match str(c["k"]):
-			"no_ar", "em_pe", "agachado":
+			"no_ar", "em_pe", "agachado", "distancia":
 				p += 2
 			"no_chao":
 				p += 1

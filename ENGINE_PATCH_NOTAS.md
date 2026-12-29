@@ -1,3 +1,10 @@
+# Patch da Engine 0.14.16 — condição de distância do adversário
+
+Não foi compilado nem rodado (sem Godot aqui): só revisão manual.
+
+- Nova condição `distancia` nos golpes (`de` = mínimo, `ate` = máximo, -1 = sem limite, em px do sprite da Forge × escala física). O golpe só sai se a distância horizontal entre os dois personagens estiver na faixa; sem adversário, não sai. Entra como desempate (+2) como as outras condições de situação.
+- Testes: `_testar_patch43`.
+
 # Patch da Engine 0.14.15 — parede do wall na distância máxima do zoom out
 
 Não foi compilado nem rodado (sem Godot aqui): só revisão manual.

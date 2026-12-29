@@ -44,6 +44,7 @@ func _init() -> void:
 	_testar_patch29()
 	_testar_patch37()
 	_testar_patch38()
+	_testar_patch43()
 	_testar_ponte_rust()
 	print("Resultado: %d ok, %d falha(s)" % [passou, falhas])
 	quit(1 if falhas > 0 else 0)
@@ -1016,6 +1017,25 @@ func _testar_patch38() -> void:
 	p._wall_x = 1500.0
 	p._wall_dir = 1.0
 	_checar("parede do wall é fixa: guarda o valor do momento do golpe", p._wall_x == 1500.0)
+
+
+func _testar_patch43() -> void:
+	print("PATCH43: condição de distância")
+	var a = Personagem.new()
+	var b = Personagem.new()
+	a.oponente = b
+	a.pos = Vector2(1000.0, Combate.CHAO_Y)
+	var c := {"k": "distancia", "golpe": "", "de": 100, "ate": 300, "apos_ticks": 0}
+	b.pos = Vector2(1000.0 + 200.0 * a.escala_fisica, Combate.CHAO_Y)
+	_checar("distância dentro da faixa vale", a._distancia_ok(c))
+	b.pos = Vector2(1000.0 + 50.0 * a.escala_fisica, Combate.CHAO_Y)
+	_checar("perto demais não vale", not a._distancia_ok(c))
+	b.pos = Vector2(1000.0 + 400.0 * a.escala_fisica, Combate.CHAO_Y)
+	_checar("longe demais não vale", not a._distancia_ok(c))
+	c["ate"] = -1
+	_checar("máximo -1 = sem limite", a._distancia_ok(c))
+	a.oponente = null
+	_checar("sem adversário não vale", not a._distancia_ok(c))
 
 
 func _testar_ponte_rust() -> void:
