@@ -45,6 +45,7 @@ func _init() -> void:
 	_testar_patch37()
 	_testar_patch38()
 	_testar_patch43()
+	_testar_patch53()
 	_testar_ponte_rust()
 	print("Resultado: %d ok, %d falha(s)" % [passou, falhas])
 	quit(1 if falhas > 0 else 0)
@@ -1036,6 +1037,21 @@ func _testar_patch43() -> void:
 	_checar("máximo -1 = sem limite", a._distancia_ok(c))
 	a.oponente = null
 	_checar("sem adversário não vale", not a._distancia_ok(c))
+
+
+func _testar_patch53() -> void:
+	print("PATCH53: reações por situação")
+	var v = Personagem.new()
+	var g := {"reacoes": {"pe": {"anim": "caindo_frente", "sobe": 0.0}, "agachado": {"anim": "caindo_tras", "sobe": 40.0}, "ar": {"anim": "caindo_rolando", "sobe": 60.0}}}
+	v.no_chao = false
+	v.agachado = false
+	_checar("de pé usa a reação de pé", str(v._reacao_do_golpe(g).get("anim", "")) == "caindo_frente")
+	v.agachado = true
+	_checar("agachado usa a reação agachado", str(v._reacao_do_golpe(g).get("anim", "")) == "caindo_tras")
+	v.agachado = false
+	v.no_chao = true
+	_checar("no ar usa a reação do ar", str(v._reacao_do_golpe(g).get("anim", "")) == "caindo_rolando")
+	_checar("golpe sem reações não muda nada", v._reacao_do_golpe({}).is_empty())
 
 
 func _testar_ponte_rust() -> void:

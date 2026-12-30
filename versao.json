@@ -1,9 +1,9 @@
 {
- "versao": "0.14.16",
+ "versao": "0.14.17",
  "repositorio": "souza60029-wq/Ember-Engine",
  "branch": "main",
  "notas": [
-  "Condição de distância do adversário."
+  "Reações por situação: cada golpe define a queda/animação de quem apanha de pé, agachado ou no ar (e quanto sobe antes de cair); cada queda diz se termina de frente ou de costas."
  ],
  "arquivos": {
   "engine/atualizacao/Atualizador.gd": "c4a33a8b355fea039635a86a5d598f1c0d44d68bac3e059e89721fa484f5e616",
@@ -17,7 +17,7 @@
   "engine/editor/EditorBlocos.gd": "f1753b43bbf69e0234fb64fb51addf300c6051fc1cb0591a0b27abe4ce82493b",
   "engine/editor/EditorPersonagem.gd": "6fc956d498f31898407071556a0d43e263fc6a53c069b03a651a3c4fb690376f",
   "engine/exportar/TelaExportar.gd": "a61ea9c64f4ba0d7b61999af040e77cb48121110343f6ef84d3434d346d6f4b3",
-  "engine/formato/EmberForge.gd": "6b76e7eb3430998647e11fede24c938230d9742d3f07cc1e643181f5d9e7639b",
+  "engine/formato/EmberForge.gd": "cfb4023c07dffab20bdcb95a817232ab707452a1340eeb125c9600589df9a963",
   "engine/formato/Formato.gd": "a66823af91cbbcaa1806c1cb5ed3cc25dbc10965605f9478a1947f757b527005",
   "engine/formato/Medidas.gd": "08ea2d6f9fe212b94d8fc4e91f7d64548a036a9db20d42dc90e1fe13105fd922",
   "engine/formato/Pacote.gd": "af3d5d8a3c9c72c81398b1a98ceb6760e54792a9938174c14d3736a540a3969c",
@@ -36,7 +36,7 @@
   "engine/nucleo/Fonte.gd": "b0f40cb5bb1419df66e27a52b856ea4949df8f6329a619d9340b4b1f739917d9",
   "engine/nucleo/Glifos.gd": "a11be6fbdc4d75b9cd25be2e02441f7345778d0db845cbb32f23578b11cfa39c",
   "engine/nucleo/Nucleo.gd": "e8b77b70992aadd2d13dc31a3cdbcc1a85746bdeda1ddebeec5dd498d67e83bd",
-  "engine/nucleo/Personagem.gd": "19e04a12e1c9160f6ad41dba49f33a683342ec317dd310282d641e55120ea233",
+  "engine/nucleo/Personagem.gd": "4d9220a0fde81b57e1e8a161114846594429bf08cf2654d242119cf5c831d558",
   "engine/nucleo/Seletor.gd": "dee99e45a2f0625d2d7e71eae13cdd9b10491e25f0ed3214bfef77758e586848",
   "engine/nucleo/Sprites.gd": "eb957945341e7e828518e40347678fb490b6f5f2b77df77f636053448764be87",
   "engine/selecao/Selecao.gd": "f421d613c069fcd7ccce19c6af71bdae5eec5a36facbe36eae4b264d2e829833",

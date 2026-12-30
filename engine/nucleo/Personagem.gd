@@ -233,6 +233,7 @@ var _custo_pend: Dictionary = {}     # custo de barra que só é cobrado se o go
 var _levanta_costas: bool = false    # caiu de costas: levanta com levantando_costas
 var _lev_forca: String = ""         # levantar escolhido na Forge no golpe de queda: "frente", "costas" ou "" (padrão)
 var _lev_da_parede: bool = false     # levantando depois de cair pela parede: o limite da sala segura, não a câmera
+var _anim_sit: String = ""           # animação de quem apanha escolhida para a situação (de pé / agachado / no ar) pelo golpe; ganha da _anim_hit
 var _anim_hit: String = ""           # animação de hit escolhida na Forge para quem cai por este golpe ("" = a do próprio hit)
 var _recuo_t: int = 0          # ticks de recuo que faltam (ao acertar / ao bloquear)
 var _recuo_vx: float = 0.0     # velocidade do recuo (px/s, já com escala e direção)
@@ -336,6 +337,8 @@ func nome_move() -> String:
 				return "defesa_alta" if reacao_nivel == "overhead" else "defesa_neutra"
 			if _imposing:
 				return "caindo_indefeso"
+			if _anim_sit != "":
+				return _anim_sit
 			if _stun:
 				return "stun"
 			return "hit_" + reacao_nivel
@@ -344,6 +347,8 @@ func nome_move() -> String:
 				if _wall_fase >= 2:
 					return "caindo_indefeso"   # desceu da parede: cai sem poder fazer nada até o chão
 				return _anim_hit if _anim_hit != "" else "arremessado_parede"
+			if _anim_sit != "" and not _ricochete_volta:
+				return _anim_sit
 			if _anim_hit != "" and not _ricochete_volta:
 				return _anim_hit
 			if _ricochete_volta:
@@ -2344,6 +2349,7 @@ func _processar_caido(apertados: Dictionary) -> void:
 		_limpar_reacoes()
 		_levanta_costas = costas_agora if _lev_forca == "" else (_lev_forca == "costas")
 		_anim_hit = ""
+		_anim_sit = ""
 		estado = Estado.LEVANTANDO
 		tempo = 0
 		duracao = ESQUIVA_FRAMES
@@ -2359,11 +2365,36 @@ func _processar_caido(apertados: Dictionary) -> void:
 
 
 # Começa a animação de levantar. O levantar escolhido na Forge (frente/costas) vale; sem escolha, o da queda.
+# Como a animação de queda que está tocando termina: "frente", "costas" ou "" (não definido na Forge).
+func _termina_da_queda() -> String:
+	if estado != Estado.CAIDO and estado != Estado.KO:
+		return ""
+	var m: Dictionary = (forge.get("moves", {}) as Dictionary).get(nome_move(), {})
+	return str(m.get("termina", ""))
+
+
+# Postura de quem apanha: "ar" (fora do chão), "agachado" ou "pe".
+func _postura_hit() -> String:
+	if no_chao:
+		return "ar"
+	return "agachado" if agachado else "pe"
+
+
+# Reação do golpe para a postura atual: {anim, sobe} ou {} se o golpe não define.
+func _reacao_do_golpe(g: Dictionary) -> Dictionary:
+	var r: Dictionary = g.get("reacoes", {})
+	return r.get(_postura_hit(), {})
+
+
 func _iniciar_levantar(costas_agora: bool = false) -> void:
 	_limpar_reacoes()
 	_lev_da_parede = false
+	var term: String = _termina_da_queda()
+	if _lev_forca == "" and term != "":
+		_lev_forca = term
 	_levanta_costas = costas_agora if _lev_forca == "" else (_lev_forca == "costas")
 	_anim_hit = ""
+	_anim_sit = ""
 	estado = Estado.LEVANTANDO
 	tempo = 0
 	duracao = _t_levantando()
@@ -2566,6 +2597,7 @@ func receber_acerto(g: Dictionary, dano: float) -> void:
 	_limpar_reacoes()
 	_lev_forca = ""
 	_anim_hit = ""
+	_anim_sit = ""
 	_pendente = {}
 	_manter = ""
 	vida = maxf(0.0, vida - dano)
@@ -2589,7 +2621,13 @@ func receber_acerto(g: Dictionary, dano: float) -> void:
 	var parede: bool = _tem_prop(g, "wall") or _tem_prop(g, "ricochete")
 	var blowoff: bool = g["blowoff"]
 	var queda: bool = _tem_prop(g, "queda") or _tem_prop(g, "no_recovery")
-	var knock: bool = era_caido or bool(g["antichao"]) or blowoff or parede or queda or (not arquivo and int(g["forca"]) >= 3)
+	# Reação do golpe para a situação de quem apanha (de pé / agachado / no ar). Quem já está caído não muda.
+	var rs: Dictionary = {} if era_caido else _reacao_do_golpe(g)
+	var anim_sit: String = str(rs.get("anim", ""))
+	var sobe_sit: float = float(rs.get("sobe", 0.0))
+	var knock_sit: bool = anim_sit.begins_with("caindo") or anim_sit == "rebatido" or anim_sit == "arremessado_parede"
+	_anim_sit = anim_sit
+	var knock: bool = era_caido or bool(g["antichao"]) or blowoff or parede or queda or knock_sit or (not arquivo and int(g["forca"]) >= 3)
 	reacao = _classificar_reacao(g, knock)
 	eventos.append({"tipo": "acerto", "golpe": g})
 	var hit: Dictionary = g.get("hit", {})
@@ -2657,6 +2695,14 @@ func receber_acerto(g: Dictionary, dano: float) -> void:
 		elif not hit.is_empty():
 			duracao = int(hit["tempo"])
 			_aplicar_hit(hit)
+	# "Sobe": quem apanha é jogado para cima antes de cair (px de altura; no ar vira um novo impulso).
+	if sobe_sit > 0.0 and not parede and not blowoff:
+		no_chao = true
+		_pulo_curva = []
+		_pulo_pins = []
+		_pouso_t = 0
+		_grav = GRAVIDADE
+		vel.y = -sqrt(2.0 * GRAVIDADE * sobe_sit * escala_fisica)
 
 
 # Bloco hit: dx (px para trás, negativo puxa), dy (px para cima). O deslize termina em dx porque a

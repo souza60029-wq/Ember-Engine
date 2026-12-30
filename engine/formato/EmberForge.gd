@@ -177,6 +177,7 @@ static func importar_texto(texto: String, pasta: String) -> Dictionary:
 			g["botao"] = str((mv["input"] as Dictionary)["botao"])
 		g["quick"] = mv["quick"]
 		g["props"] = mv["props"]
+		g["reacoes"] = mv["reacoes"]
 		g["hit"] = mv["hit"]
 		g["dano_pct"] = float(mv["dano"])
 		g["nivel"] = str(mv["nivel"])
@@ -467,6 +468,22 @@ static func _desloc(v: Variant, mapa: Dictionary) -> Dictionary:
 		elif k == "ao_acertar" or k == "ao_bloquear":
 			r[k] = {"recuo_px": maxf(float(it.get("recuo_px", 0.0)), 0.0), "ticks": maxi(int(it.get("ticks", 1)), 1)}
 	return r
+
+
+# Reações por situação de quem apanha: {pe, agachado, ar: {anim, sobe}}. Vazio = sem reações próprias.
+static func _reacoes(v: Variant) -> Dictionary:
+	var out: Dictionary = {}
+	if typeof(v) != TYPE_DICTIONARY:
+		return out
+	for k in ["pe", "agachado", "ar"]:
+		var r: Variant = (v as Dictionary).get(k, null)
+		if typeof(r) != TYPE_DICTIONARY:
+			continue
+		var anim: String = str(r.get("anim", "")).left(60)
+		var sobe: float = clampf(float(r.get("sobe", 0)), 0.0, 600.0)
+		if anim != "" or sobe > 0.0:
+			out[k] = {"anim": anim, "sobe": sobe}
+	return out
 
 
 # Tremida da câmera: {forca (px do mundo), ticks (duração), de (quadro da Forge em que começa)}. Vazio = sem tremida.
@@ -803,6 +820,8 @@ static func _move(nome: String, m: Dictionary, arquivos: Dictionary, tamanhos: D
 		"props": props,
 		"tempos": tempos,
 		"tremida": _tremida(m.get("tremida", null)),
+		"reacoes": _reacoes(m.get("reacoes", null)),
+		"termina": str(m.get("termina", "")) if ["frente", "costas"].has(str(m.get("termina", ""))) else "",
 		"hit": Formato._hit(m.get("hit", {})),
 		"dano": dano,
 		"sprites_ticks": sprites_ticks,

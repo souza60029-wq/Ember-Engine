@@ -1,3 +1,11 @@
+# Patch da Engine 0.14.17 — reações por situação
+
+Não foi compilado nem rodado (sem Godot aqui): só revisão manual.
+
+- Cada golpe pode ter `reacoes` (`pe`, `agachado`, `ar`), cada uma com `anim` (animação de quem apanha) e `sobe` (px que ele sobe antes de cair). A postura é lida na hora do acerto (no ar = `no_chao`). Se `anim` é uma queda, o golpe derruba. Precedência: reação da situação > animação do hit da propriedade > padrão. Quem já está caído não muda.
+- Cada animação de queda pode ter `termina` (`frente`/`costas`): na hora de levantar, vale `levantar` da propriedade do golpe > `termina` da queda > o padrão.
+- Testes: `_testar_patch53`.
+
 # Patch da Engine 0.14.16 — condição de distância do adversário
 
 Não foi compilado nem rodado (sem Godot aqui): só revisão manual.
