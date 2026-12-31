@@ -815,7 +815,10 @@ func _distancia_ok(c: Dictionary) -> bool:
 	if oponente == null:
 		return false
 	# Distância entre os CORPOS (de borda a borda): 0 = encostados. Entre os centros, os dois já estariam a ~meio corpo cada.
-	var d: float = maxf(absf(oponente.pos.x - pos.x) - (largura_corpo() + oponente.largura_corpo()) * 0.5, 0.0)
+	# Usa as caixas de corpo reais (a do Forge não é centrada no personagem): o mesmo critério da separação dos corpos.
+	var ra: Rect2 = corpo_rect()
+	var rb: Rect2 = oponente.corpo_rect()
+	var d: float = maxf(maxf(rb.position.x - (ra.position.x + ra.size.x), ra.position.x - (rb.position.x + rb.size.x)), 0.0)
 	if d < float(c.get("de", 0)) * escala_fisica:
 		return false
 	var mx: int = int(c.get("ate", -1))

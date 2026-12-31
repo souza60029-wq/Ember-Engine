@@ -1,3 +1,7 @@
+# Patch da Engine 0.14.19 — distância pelas caixas de corpo reais
+
+- A distância usa `corpo_rect()` dos dois (a caixa de corpo do Forge não é centrada no pé), não a largura média. Encostados = 0.
+
 # Patch da Engine 0.14.18 — distância entre os corpos
 
 Não foi compilado nem rodado (sem Godot aqui): só revisão manual.

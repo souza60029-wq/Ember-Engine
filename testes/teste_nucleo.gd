@@ -1027,7 +1027,7 @@ func _testar_patch43() -> void:
 	a.oponente = b
 	a.pos = Vector2(1000.0, Combate.CHAO_Y)
 	var c := {"k": "distancia", "golpe": "", "de": 100, "ate": 300, "apos_ticks": 0}
-	var corpo: float = (a.largura_corpo() + b.largura_corpo()) * 0.5
+	var corpo: float = (a.largura_corpo() + b.largura_corpo()) * 0.5   # sem Forge a caixa é centrada: gap = dx - isso
 	b.pos = Vector2(1000.0 + corpo + 200.0 * a.escala_fisica, Combate.CHAO_Y)
 	_checar("distância dentro da faixa vale", a._distancia_ok(c))
 	b.pos = Vector2(1000.0 + corpo + 50.0 * a.escala_fisica, Combate.CHAO_Y)
