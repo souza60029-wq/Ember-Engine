@@ -1318,6 +1318,8 @@ func _desenhar_debug(p) -> void:
 		var qd: Dictionary = p.quadro_forge()
 		if not qd.is_empty():
 			info += "  %s %dx%d x%.2f" % [p.nome_move(), int(qd["w"]), int(qd["h"]), p.escala_sprite]
+	if p.oponente != null:
+		info += "  dist:%d" % int(round(p.distancia_corpos_px()))   # vão entre as pushboxes, em px do sprite (é o número da condição de distância)
 	_texto(info, Vector2(p.pos.x - 50.0, c.position.y - 8.0), 11, Color(1.0, 1.0, 0.6))
 
 func _desenhar_hud() -> void:

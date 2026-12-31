@@ -814,15 +814,22 @@ func _condicoes_ok(g: Dictionary) -> bool:
 func _distancia_ok(c: Dictionary) -> bool:
 	if oponente == null:
 		return false
-	# Distância entre os CORPOS (de borda a borda): 0 = encostados. Entre os centros, os dois já estariam a ~meio corpo cada.
-	# Usa as caixas de corpo reais (a do Forge não é centrada no personagem): o mesmo critério da separação dos corpos.
-	var ra: Rect2 = corpo_rect()
-	var rb: Rect2 = oponente.corpo_rect()
-	var d: float = maxf(maxf(rb.position.x - (ra.position.x + ra.size.x), ra.position.x - (rb.position.x + rb.size.x)), 0.0)
-	if d < float(c.get("de", 0)) * escala_fisica:
+	var d: float = distancia_corpos_px()
+	if d < float(c.get("de", 0)):
 		return false
 	var mx: int = int(c.get("ate", -1))
-	return mx < 0 or d <= float(mx) * escala_fisica
+	return mx < 0 or d <= float(mx)
+
+
+# Vão horizontal entre as pushboxes (caixas de corpo) dos dois, em px do sprite da Forge (0 = encostados).
+# As caixas ficam em px de mundo (já multiplicadas pela escala do sprite); aqui divide-se de volta pela escala.
+func distancia_corpos_px() -> float:
+	if oponente == null:
+		return 0.0
+	var ra: Rect2 = corpo_rect()
+	var rb: Rect2 = oponente.corpo_rect()
+	var gap: float = maxf(maxf(rb.position.x - (ra.position.x + ra.size.x), ra.position.x - (rb.position.x + rb.size.x)), 0.0)
+	return gap / maxf(escala_sprite, 0.0001)
 
 
 # Quanto o golpe exige da situação do personagem: serve de desempate entre golpes com o mesmo comando.

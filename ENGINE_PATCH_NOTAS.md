@@ -1,3 +1,10 @@
+# Patch da Engine 0.14.21 — distância na escala do sprite
+
+Não foi compilado nem rodado (sem Godot aqui): só revisão manual.
+
+- A condição `distancia` convertia px da Forge com `escala_fisica` (escala do movimento), mas as pushboxes estão em `escala_sprite`. Agora o vão entre as pushboxes é dividido pela escala do sprite e comparado direto com os px da Forge.
+- Debug (Configurações → Debug → hitboxes): cada lutador mostra `dist:N` = o vão atual até o adversário, em px do sprite. É o número para ajustar a condição.
+
 # Patch da Engine 0.14.20 — versão nas Configurações
 
 Não foi compilado nem rodado (sem Godot aqui): só revisão manual.
