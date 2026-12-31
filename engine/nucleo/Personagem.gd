@@ -814,7 +814,8 @@ func _condicoes_ok(g: Dictionary) -> bool:
 func _distancia_ok(c: Dictionary) -> bool:
 	if oponente == null:
 		return false
-	var d: float = distancia_corpos_px()
+	# Arredonda para o inteiro que o debug mostra (dist:N): sem isso, 10,4 ficava fora de "0 a 10" e de "11 em diante" ao mesmo tempo.
+	var d: float = roundf(distancia_corpos_px())
 	if d < float(c.get("de", 0)):
 		return false
 	var mx: int = int(c.get("ate", -1))

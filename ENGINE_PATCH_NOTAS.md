@@ -1,3 +1,10 @@
+# Patch da Engine 0.14.23 — sem buraco entre faixas de distância
+
+Não foi compilado nem rodado (sem Godot aqui): só revisão manual.
+
+- A distância era comparada com decimais (ex.: 10,4). "0 a 10" e "11 em diante" deixavam um buraco (10 a 11) onde NENHUM golpe saía. Agora compara o inteiro arredondado, o mesmo que o debug mostra em `dist:N`.
+- Teste de regressão em `_testar_patch43`.
+
 # Patch da Engine 0.14.22 — condições descartadas
 
 Não foi compilado nem rodado (sem Godot aqui): só revisão manual.

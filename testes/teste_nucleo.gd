@@ -1040,6 +1040,12 @@ func _testar_patch43() -> void:
 	b.pos = Vector2(1000.0 + corpo, Combate.CHAO_Y)
 	var c0 := {"k": "distancia", "golpe": "", "de": 0, "ate": 20, "apos_ticks": 0}
 	_checar("encostados: distância 0 vale para 0 a 20", a._distancia_ok(c0))
+	# Sem buraco entre "0 a 10" e "11 em diante": 10,4 px de vão cai em um dos dois.
+	var perto := {"k": "distancia", "golpe": "", "de": 0, "ate": 10, "apos_ticks": 0}
+	var longe := {"k": "distancia", "golpe": "", "de": 11, "ate": -1, "apos_ticks": 0}
+	for vao in [0.0, 10.0, 10.4, 10.6, 11.0, 50.0]:
+		b.pos = Vector2(1000.0 + corpo + vao * u, Combate.CHAO_Y)
+		_checar("vão %.1f cai em exatamente um golpe" % vao, a._distancia_ok(perto) != a._distancia_ok(longe))
 	a.oponente = null
 	_checar("sem adversário não vale", not a._distancia_ok(c))
 	# Regressão: Formato.normalizar_golpe descartava "em_pe" e "distancia" (lista branca) e os golpes ficavam sem condição.
