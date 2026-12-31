@@ -1,3 +1,10 @@
+# Patch da Engine 0.14.18 — distância entre os corpos
+
+Não foi compilado nem rodado (sem Godot aqui): só revisão manual.
+
+- A condição `distancia` media entre os CENTROS (pos.x) dos personagens, onde "encostados" já dá dezenas de px. Faixas como 0–20 nunca valiam e "21 ou mais" valia sempre. Agora mede de BORDA a BORDA dos corpos (0 = encostados), × escala física.
+- Teste `_testar_patch43` atualizado.
+
 # Patch da Engine 0.14.17 — reações por situação
 
 Não foi compilado nem rodado (sem Godot aqui): só revisão manual.

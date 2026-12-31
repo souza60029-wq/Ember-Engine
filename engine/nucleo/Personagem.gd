@@ -809,12 +809,13 @@ func _condicoes_ok(g: Dictionary) -> bool:
 	return true
 
 
-# Condição "adversário a X de distância": distância horizontal entre os dois personagens (pé a pé), em px do sprite da
+# Condição "adversário a X de distância": distância horizontal entre os corpos dos dois personagens (borda a borda, 0 = encostados), em px do sprite da
 # Forge (x escala física). "de" = mínimo; "ate" = máximo (-1 = sem limite). Sem adversário, não vale.
 func _distancia_ok(c: Dictionary) -> bool:
 	if oponente == null:
 		return false
-	var d: float = absf(oponente.pos.x - pos.x)
+	# Distância entre os CORPOS (de borda a borda): 0 = encostados. Entre os centros, os dois já estariam a ~meio corpo cada.
+	var d: float = maxf(absf(oponente.pos.x - pos.x) - (largura_corpo() + oponente.largura_corpo()) * 0.5, 0.0)
 	if d < float(c.get("de", 0)) * escala_fisica:
 		return false
 	var mx: int = int(c.get("ate", -1))
