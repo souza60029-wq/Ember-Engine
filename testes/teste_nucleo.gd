@@ -1042,6 +1042,9 @@ func _testar_patch43() -> void:
 	_checar("encostados: distância 0 vale para 0 a 20", a._distancia_ok(c0))
 	a.oponente = null
 	_checar("sem adversário não vale", not a._distancia_ok(c))
+	# Regressão: Formato.normalizar_golpe descartava "em_pe" e "distancia" (lista branca) e os golpes ficavam sem condição.
+	var gn: Dictionary = Formato.normalizar_golpe({"condicoes": [{"k": "em_pe"}, {"k": "distancia", "de": 11, "ate": -1}]})
+	_checar("normalizar_golpe mantém em_pe e distancia", (gn["condicoes"] as Array).size() == 2 and str(gn["condicoes"][1]["k"]) == "distancia" and int(gn["condicoes"][1]["de"]) == 11)
 
 
 func _testar_patch53() -> void:

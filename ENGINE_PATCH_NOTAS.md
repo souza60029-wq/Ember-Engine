@@ -1,3 +1,10 @@
+# Patch da Engine 0.14.22 — condições descartadas
+
+Não foi compilado nem rodado (sem Godot aqui): só revisão manual.
+
+- `Formato.normalizar_golpe` filtrava as condições por uma lista branca que NÃO tinha `em_pe` nem `distancia`: elas eram apagadas na hora de carregar o golpe. Resultado: golpes com o mesmo botão ficavam sem condição e saía o primeiro da lista. Agora ambas passam. (Conferido no `.ember` da Vanessa: o arquivo exporta certo.)
+- Teste de regressão em `_testar_patch43`.
+
 # Patch da Engine 0.14.21 — distância na escala do sprite
 
 Não foi compilado nem rodado (sem Godot aqui): só revisão manual.

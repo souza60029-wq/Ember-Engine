@@ -381,7 +381,7 @@ static func normalizar_golpe(g_in: Dictionary) -> Dictionary:
 	var conds: Array = []
 	if typeof(r["condicoes"]) == TYPE_ARRAY:
 		for c in r["condicoes"]:
-			if typeof(c) == TYPE_DICTIONARY and ["no_ar", "no_chao", "agachado", "depois_de", "depois_de_acertar"].has(str(c.get("k", ""))):
+			if typeof(c) == TYPE_DICTIONARY and ["no_ar", "no_chao", "em_pe", "agachado", "depois_de", "depois_de_acertar", "distancia"].has(str(c.get("k", ""))):
 				conds.append({"k": str(c["k"]), "golpe": str(c.get("golpe", "")), "de": maxi(int(c.get("de", 0)), 0),
 					"ate": int(c.get("ate", -1)), "apos_ticks": maxi(int(c.get("apos_ticks", 0)), 0)})
 	r["condicoes"] = conds
