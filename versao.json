@@ -1,15 +1,15 @@
 {
- "versao": "0.14.16",
+ "versao": "0.14.20",
  "repositorio": "souza60029-wq/Ember-Engine",
  "branch": "main",
  "notas": [
-  "Distância mede pelas caixas de corpo reais dos dois personagens."
+  "Configurações > Geral mostra a versão instalada (Patch X)."
  ],
  "arquivos": {
   "engine/atualizacao/Atualizador.gd": "c4a33a8b355fea039635a86a5d598f1c0d44d68bac3e059e89721fa484f5e616",
   "engine/catalogo/Catalogo.gd": "d56f29bbc4cdb33b92abfbdaf0c4f14f5f55714fded7ffbf56df522d0c5d1e15",
   "engine/config/Config.gd": "bb2448db4e54591f6d5ac4de0688b9bc2aa26fdd8bf3aa9eb99dc88a3ece5e1e",
-  "engine/config/Configuracoes.gd": "12dc7d22d5f3027b3d6a7916925ddbc38ab8dcff2d14c04b3ccf0d38399a56b1",
+  "engine/config/Configuracoes.gd": "9f838c8ed5cb631e11f06c89a3d8f07315910e6360505e517a0766d81d1800d5",
   "engine/config/Textos.gd": "b688c41620948a40539f61a5231c46d26960bf31909e0534ab4fb9b8dc3e1b77",
   "engine/debug/DebugCamadas.gd": "d35400e312860ac2e8dfacce3edd8cc6771dcb8e0ec7e7d57dc7b4640815d723",
   "engine/debug/LayoutDebug.gd": "afbcfbc65f1b934d23a44baa18cabd99378d0fa87a12ee55cfbdfd41b9eebfaa",

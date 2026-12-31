@@ -92,6 +92,9 @@ func _linhas() -> Array:
 		0:
 			r.append({"id": "idioma", "tipo": "escolha", "rotulo": _t("opt_idioma"), "valor": _t("idioma_" + str(cfg.idioma))})
 			r.append({"id": "cpu_nivel", "tipo": "escolha", "rotulo": _t("opt_cpu_nivel"), "valor": "%d  (1 %s · 5 %s)" % [int(cfg.cpu_nivel), _t("cpu_facil"), _t("cpu_dificil")]})
+			var atu: Node = get_node_or_null("/root/Atualizador")
+			var ver: String = str(atu.call("versao_instalada")) if atu != null and atu.has_method("versao_instalada") else str(ProjectSettings.get_setting("application/config/version", "?"))
+			r.append({"id": "info_versao", "tipo": "info", "rotulo": "Versão instalada", "valor": "Patch " + ver})
 		1:
 			r.append({"id": "rotacao", "tipo": "escolha", "rotulo": _t("opt_rotacao"), "valor": _t("rot_" + str(cfg.rotacao))})
 			r.append({"id": "hud", "tipo": "escolha", "rotulo": _t("opt_hud"), "valor": _t("hud_" + str(cfg.hud_modo))})

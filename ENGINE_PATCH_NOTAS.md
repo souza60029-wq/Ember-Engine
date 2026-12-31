@@ -1,3 +1,9 @@
+# Patch da Engine 0.14.20 — versão nas Configurações
+
+Não foi compilado nem rodado (sem Godot aqui): só revisão manual.
+
+- Configurações → Geral ganhou a linha "Versão instalada: Patch X.Y.Z" (a do Atualizador, igual à do versao.json), para conferir se o app está atualizado.
+
 # Patch da Engine 0.14.19 — distância pelas caixas de corpo reais
 
 - A distância usa `corpo_rect()` dos dois (a caixa de corpo do Forge não é centrada no pé), não a largura média. Encostados = 0.
