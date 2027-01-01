@@ -922,15 +922,16 @@ func _reiniciar_luta() -> void:
 	rastros.clear()
 
 func _resolver_combate(atk, dfn) -> void:
-	if not atk.hitbox_ativa() or atk.golpe_acertou:
+	if not atk.hitbox_ativa() or not atk.pode_acertar():
 		return
-	var g: Dictionary = atk.golpe_atual
+	var g: Dictionary = atk.golpe_do_hit()
 	if not _alguma_colide(atk.hit_rects(), dfn.hurt_rects()):
 		return
 	var res: String = dfn.resultado_para(g)
 	if res == "nada":
 		return
 	atk.golpe_acertou = true
+	atk._run_acertado = maxi(atk.run_atual(), 0)
 	_aplicar_acerto(atk, dfn, g, res)
 	if res == "acerto" or res == "bloqueio":
 		atk.iniciar_recuo(res)
@@ -985,7 +986,7 @@ func _aplicar_acerto(atk, dfn, g: Dictionary, res: String) -> void:
 		atk.barra.ganhar(float(g["energia_ganha"]) * Barra.ESCALA_LEGADO)
 	# Valor fixo dos Padrões da Forge: todo golpe que acerta enche a mesma % da barra (golpes que já enchem por conta própria ficam de fora).
 	var fixo: float = float(atk._cfg("barra").get("ganho_fixo", 0.0))
-	if fixo > 0.0 and not bool(g.get("barra_enche", false)):
+	if fixo > 0.0 and not bool(g.get("barra_enche", false)) and Barra.custo_do_golpe(g) <= 0.0:   # golpe que GASTA barra não enche
 		atk.barra.encher(fixo)
 
 # Combo para de contar quando a janela do último acerto acaba.
@@ -1379,12 +1380,21 @@ func _faixa_dano(r: Rect2, de: float, ate: float, da_direita: bool) -> Rect2:
 
 func _barra_energia(r: Rect2, p, da_direita: bool) -> void:
 	draw_rect(r, Color(0.15, 0.15, 0.2))
-	var maximo: float = maxf(1.0, float(p.barra.maximo))
-	var prop: float = clampf(float(p.barra.valor) / maximo, 0.0, 1.0)
+	# Cada 20% enche uma barra: a faixa mostra só o que falta para a próxima, e o NÚMERO ao lado diz quantas barras cheias (5 = MAX).
+	var estoque: float = maxf(1.0, float(Barra.ESTOQUE))
+	var cheias: int = p.barra.estoques_disponiveis()
+	var cheia_max: bool = cheias >= Barra.ESTOQUES_MAX
+	var prop: float = 1.0 if cheia_max else clampf((float(p.barra.valor) - float(cheias) * estoque) / estoque, 0.0, 1.0)
 	var w: float = r.size.x * prop
 	var x: float = r.position.x + (r.size.x - w if da_direita else 0.0)
-	draw_rect(Rect2(x, r.position.y, w, r.size.y), Color(1.0, 0.7, 0.2))
+	draw_rect(Rect2(x, r.position.y, w, r.size.y), Color(1.0, 0.7, 0.2) if not cheia_max else Color(1.0, 0.85, 0.3))
 	draw_rect(r, Color(1.0, 1.0, 1.0, 0.6), false, 1.0)
+	var txt: String = "MAX" if cheia_max else str(cheias)
+	var cor_n: Color = Color(1.0, 0.8, 0.3) if cheias > 0 else Color(0.6, 0.6, 0.65)
+	if da_direita:
+		_texto_dir(txt, Vector2(r.position.x - 48.0, r.position.y + r.size.y), 40.0, 16, cor_n)
+	else:
+		_texto(txt, Vector2(r.end.x + 8.0, r.position.y + r.size.y), 16, cor_n)
 
 # Barra de defesa: azul-claro; vermelha enquanto a guarda está quebrada.
 func _barra_guarda(r: Rect2, p, da_direita: bool) -> void:

@@ -117,6 +117,7 @@ var duracao: int = 0
 var total_ataque: int = 0
 var golpe_atual: Dictionary = {}
 var golpe_acertou: bool = false
+var _run_acertado: int = -1          # golpe com vários hits: índice do último bloco active que acertou
 var combo: int = 0
 var janela_combo: int = 0
 var dano_combo: float = 0.0
@@ -1542,9 +1543,31 @@ func _sons_forge() -> void:
 	_emitir_sons(f, "inicio")
 
 
+# Condição "se" (ver EmberForge.SE_OK) avaliada AGORA. "" = sempre.
+func _se_ok(se: String) -> bool:
+	match se:
+		"acertou":
+			return golpe_acertou
+		"errou":
+			return not golpe_acertou
+		"no_ar":
+			return no_chao
+		"no_chao":
+			return not no_chao
+		"em_pe":
+			return not no_chao and not agachado
+		"agachado":
+			return agachado
+		"adv_no_ar":
+			return oponente != null and oponente.no_chao
+		"adv_agachado":
+			return oponente != null and oponente.agachado
+	return true
+
+
 func _emitir_sons(f: Dictionary, quando: String) -> void:
 	for s in f.get("sons", []):
-		if str(s["quando"]) == quando:
+		if str(s["quando"]) == quando and _se_ok(str(s.get("se", ""))):
 			eventos.append({"tipo": "som_forge", "golpe": {}, "arquivo": str(s["arquivo"]), "vol": float(s["vol"]), "canal": str(s["canal"]),
 				"corta": str(s.get("corta", "nao")), "corta_arq": str(s.get("corta_arq", "")),
 				"ini": int(s.get("ini", 0)), "fim": int(s.get("fim", 0)), "fi": int(s.get("fi", 0)), "fo": int(s.get("fo", 0))})
@@ -1913,6 +1936,7 @@ func _executar(g: Dictionary, encadeado: bool = false) -> void:
 	golpe_atual = g.duplicate(true)
 	eventos.append({"tipo": "golpe", "golpe": golpe_atual})
 	golpe_acertou = false
+	_run_acertado = -1
 	_trava_t = 0
 	_ult_idx_tag = -1
 	_solta_tick = -1
@@ -2031,7 +2055,7 @@ func _aplicar_deslocamento() -> void:
 		var idx: int = _idx_cron(m, tempo - 1)
 		var frames: Array = m["frames"]
 		for q in (m["desloc"] as Dictionary)["quadros"]:
-			if idx < int(q["de"]) or idx > int(q["ate"]):
+			if idx < int(q["de"]) or idx > int(q["ate"]) or not _se_ok(str(q.get("se", ""))):
 				continue
 			var soma: int = 0
 			for i in range(int(q["de"]), mini(int(q["ate"]), frames.size() - 1) + 1):
@@ -2065,7 +2089,7 @@ func _deslocar_animacao() -> void:
 	var frames: Array = m["frames"]
 	var frente: float = 1.0 if direita else -1.0
 	for q in qs:
-		if idx < int(q["de"]) or idx > int(q["ate"]):
+		if idx < int(q["de"]) or idx > int(q["ate"]) or not _se_ok(str(q.get("se", ""))):
 			continue
 		var soma: int = 0
 		for i in range(int(q["de"]), mini(int(q["ate"]), frames.size() - 1) + 1):
@@ -2498,6 +2522,38 @@ func corpo_rect() -> Rect2:
 	return Rect2(pos.x - w * 0.5, pos.y - h, w, h)
 
 
+# Bloco active (hit) em que o golpe está agora: 0, 1, 2… (-1 = fora de um active ou sem Forge).
+func run_atual() -> int:
+	var f: Dictionary = quadro_forge()
+	return int(f.get("run", -1)) if not f.is_empty() else -1
+
+
+# O golpe ainda pode acertar? Sim se nunca acertou, ou se está num bloco active NOVO (golpe com vários hits).
+func pode_acertar() -> bool:
+	if not golpe_acertou:
+		return true
+	return run_atual() > _run_acertado
+
+
+# Dados do golpe para o hit que está valendo: do 2º hit em diante trocam dano, hit e derrubar pelos do bloco daquele hit.
+func golpe_do_hit() -> Dictionary:
+	var g: Dictionary = golpe_atual
+	var r: int = run_atual()
+	var ex: Array = g.get("hits_extra", [])
+	if r < 1 or r - 1 >= ex.size():
+		return g
+	var e: Dictionary = ex[r - 1]
+	var d: Dictionary = g.duplicate(false)
+	d["dano_pct"] = float(e["dano_pct"])
+	if not (e["hit"] as Dictionary).is_empty():
+		d["hit"] = e["hit"]
+	if bool(e.get("derruba", false)):
+		var ps: Array = (g.get("props", []) as Array).duplicate()
+		ps.append({"k": "queda", "estagio": "frente", "levantar": "", "anim_hit": ""})
+		d["props"] = ps
+	return d
+
+
 func hitbox_ativa() -> bool:
 	if estado != Estado.ATACANDO or golpe_atual.is_empty():
 		return false
@@ -2816,7 +2872,18 @@ func _comecar_descida() -> void:
 	_grav = GRAVIDADE
 	var n_d: int = _ticks_anim("caindo_indefeso")
 	var h: float = CHAO_Y - pos.y
-	if _wall_desc > 0:
+	# Sprite de chão: se o caindo_indefeso tem um sprite marcado Caído, ele É o chão. A queda dura exatamente até ele
+	# (independe de quantos sprites de queda o personagem tem e da velocidade dos Padrões, que só vale sem essa marca).
+	var mc: Dictionary = move_resolvido("caindo_indefeso")
+	var tem_chao: bool = false
+	if not mc.is_empty() and not bool(mc.get("dinamico", false)):
+		for fr in (mc["frames"] as Array):
+			if str(fr.get("fase", "")) == "caido":
+				tem_chao = true
+				break
+		if tem_chao:
+			n_d = maxi(_n_caindo(mc), 1)
+	if _wall_desc > 0 and not tem_chao:
 		_grav = 0.0
 		vel.y = float(_wall_desc)
 	elif n_d > 0 and h > 1.0:

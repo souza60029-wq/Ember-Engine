@@ -1,3 +1,19 @@
+# Patch da Engine 0.14.25 — se, vários hits, sprite de chão
+
+Não foi compilado nem rodado (sem Godot aqui): só revisão manual.
+
+- Condição genérica `se` (acertou, errou, no_ar, no_chao, em_pe, agachado, adv_no_ar, adv_agachado) nos sons do quadro e nos deslocamentos por quadros (`_se_ok`, avaliada na hora).
+- Golpe com vários hits: cada bloco "active" separado é um hit (`run` nos quadros); `hits_extra` traz dano, hit e derrubar do 2º em diante; `pode_acertar()` libera novo acerto em bloco novo; `golpe_do_hit()` troca os dados.
+- Sprite de chão: a descida do wall dura exatamente até o primeiro sprite Caído do caindo_indefeso (ignora a velocidade dos Padrões quando há marca).
+- Testes: `_testar_patch62`.
+
+# Patch da Engine 0.14.24 — barras
+
+Não foi compilado nem rodado (sem Godot aqui): só revisão manual.
+
+- Golpe que GASTA barra não enche mais ao acertar: o "ganho fixo por acerto" dos Padrões (Luta.gd) ignorava só os golpes que enchem; agora ignora também os que gastam.
+- Barra de força: cada 20% = 1 barra. A faixa mostra só o que falta para a próxima e o número ao lado diz quantas barras cheias (5 = MAX, faixa cheia).
+
 # Patch da Engine 0.14.23 — sem buraco entre faixas de distância
 
 Não foi compilado nem rodado (sem Godot aqui): só revisão manual.

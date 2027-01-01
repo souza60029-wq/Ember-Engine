@@ -179,6 +179,7 @@ static func importar_texto(texto: String, pasta: String) -> Dictionary:
 		g["props"] = mv["props"]
 		g["reacoes"] = mv["reacoes"]
 		g["hit"] = mv["hit"]
+		g["hits_extra"] = mv["hits_extra"]
 		g["dano_pct"] = float(mv["dano"])
 		g["nivel"] = str(mv["nivel"])
 		g["condicoes"] = mv["condicoes"]
@@ -464,7 +465,7 @@ static func _desloc(v: Variant, mapa: Dictionary) -> Dictionary:
 			var dist_y: float = float(it.get("dist_y_px", 0.0))   # + = para cima
 			if (dist == 0.0 and dist_y == 0.0) or not mapa.has(de) or not mapa.has(ate):
 				continue
-			r["quadros"].append({"de": int(mapa[de]), "ate": int(mapa[ate]), "dist_px": dist, "dist_y_px": dist_y})
+			r["quadros"].append({"de": int(mapa[de]), "ate": int(mapa[ate]), "dist_px": dist, "dist_y_px": dist_y, "se": _se(it.get("se", ""))})
 		elif k == "ao_acertar" or k == "ao_bloquear":
 			r[k] = {"recuo_px": maxf(float(it.get("recuo_px", 0.0)), 0.0), "ticks": maxi(int(it.get("ticks", 1)), 1)}
 	return r
@@ -564,6 +565,26 @@ static func _proximo(v: Variant) -> Dictionary:
 	return {"se": str(v["se"]), "sub": str(v.get("sub", "")), "espera": clampi(int(round(float(v.get("espera_ms", 0)) * 60.0 / 1000.0)), 0, 600)}
 
 
+# Hits 2, 3… de um golpe com vários blocos active: [{dano_pct (0-100), hit {dx, dy, tempo}, derruba}].
+static func _hits_extra(v: Variant) -> Array:
+	var r: Array = []
+	if typeof(v) != TYPE_ARRAY:
+		return r
+	for e in v:
+		if typeof(e) == TYPE_DICTIONARY and r.size() < 30:
+			r.append({"dano_pct": clampf(float(e.get("dano", 0.0)), 0.0, 100.0), "hit": Formato._hit(e.get("hit", {})), "derruba": bool(e.get("derruba", false))})
+	return r
+
+
+# Condições "se" genéricas (sons, deslocamentos…). Vazio = sempre. Lista branca: valor desconhecido vira "".
+const SE_OK: Array = ["acertou", "errou", "no_ar", "no_chao", "em_pe", "agachado", "adv_no_ar", "adv_agachado"]
+
+
+static func _se(v: Variant) -> String:
+	var s: String = str(v)
+	return s if SE_OK.has(s) else ""
+
+
 # Sons do frame: [{arquivo, vol (0-1), canal (sfx|voz), quando (inicio|acertar|bloqueado), corta (nao|todos|especifico|este), corta_arq}].
 static func _sons_frame(v: Variant, sons_arq: Dictionary) -> Array:
 	var r: Array = []
@@ -575,6 +596,7 @@ static func _sons_frame(v: Variant, sons_arq: Dictionary) -> Array:
 			r.append({"arquivo": sons_arq[str(s["id"])], "vol": clampf(float(s.get("vol", 100)) / 100.0, 0.0, 1.0),
 				"canal": "voz" if str(s.get("canal", "sfx")) == "voz" else "sfx",
 				"quando": q if ["inicio", "acertar", "bloqueado"].has(q) else "inicio",
+				"se": _se(s.get("se", "")),
 				"corta": str(s.get("corta", "nao")) if ["todos", "especifico", "este"].has(str(s.get("corta", "nao"))) else "nao",
 				"corta_arq": str(sons_arq.get(str(s.get("corta_id", "")), "")),
 				"ini": clampi(int(s.get("ini_ms", 0)), 0, 600000), "fim": clampi(int(s.get("fim_ms", 0)), 0, 600000),
@@ -700,6 +722,15 @@ static func _move(nome: String, m: Dictionary, arquivos: Dictionary, tamanhos: D
 				if cron.size() < MAX_TICKS:
 					cron.append(idx)
 					sprites_ticks.append(arquivos[sid])
+	# Cada bloco "active" SEPARADO por startup/recovery é um hit: numera ("run") os quadros active (0, 1, 2…).
+	var run_n: int = -1
+	var ant_ativo: bool = false
+	for fr2 in frames:
+		var ativo: bool = str(fr2["fase"]) == "active"
+		if ativo and not ant_ativo:
+			run_n += 1
+		fr2["run"] = run_n if ativo else -1
+		ant_ativo = ativo
 	var tipo_m: String = str(m.get("tipo", "Basicos"))
 	var no_ar: bool = false
 	if typeof(m.get("condicoes", [])) == TYPE_ARRAY:
@@ -823,6 +854,7 @@ static func _move(nome: String, m: Dictionary, arquivos: Dictionary, tamanhos: D
 		"reacoes": _reacoes(m.get("reacoes", null)),
 		"termina": str(m.get("termina", "")) if ["frente", "costas"].has(str(m.get("termina", ""))) else "",
 		"hit": Formato._hit(m.get("hit", {})),
+		"hits_extra": _hits_extra(m.get("hits_extra", null)),
 		"dano": dano,
 		"sprites_ticks": sprites_ticks,
 		"nivel": nivel,

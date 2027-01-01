@@ -46,6 +46,7 @@ func _init() -> void:
 	_testar_patch38()
 	_testar_patch43()
 	_testar_patch53()
+	_testar_patch62()
 	_testar_ponte_rust()
 	print("Resultado: %d ok, %d falha(s)" % [passou, falhas])
 	quit(1 if falhas > 0 else 0)
@@ -1066,6 +1067,27 @@ func _testar_patch53() -> void:
 	v.no_chao = true
 	_checar("no ar usa a reação do ar", str(v._reacao_do_golpe(g).get("anim", "")) == "caindo_rolando")
 	_checar("golpe sem reações não muda nada", v._reacao_do_golpe({}).is_empty())
+
+
+func _testar_patch62() -> void:
+	print("PATCH62: condição se, vários hits, barra")
+	var a = Personagem.new()
+	var b = Personagem.new()
+	a.oponente = b
+	a.golpe_acertou = false
+	_checar("se errou vale antes de acertar", a._se_ok("errou") and not a._se_ok("acertou"))
+	a.golpe_acertou = true
+	_checar("se acertou vale depois de acertar", a._se_ok("acertou") and not a._se_ok("errou"))
+	a.no_chao = true
+	_checar("se no_ar", a._se_ok("no_ar") and not a._se_ok("em_pe"))
+	b.agachado = true
+	_checar("se adv_agachado", a._se_ok("adv_agachado") and a._se_ok(""))
+	var he: Array = EmberForge._hits_extra([{"dano": 7.5, "hit": {"dx": 10, "dy": 0, "tempo_ticks": 12}, "derruba": true}])
+	_checar("hits_extra lê dano e derruba", he.size() == 1 and is_equal_approx(float(he[0]["dano_pct"]), 7.5) and bool(he[0]["derruba"]))
+	_checar("se desconhecido vira sempre", EmberForge._se("xyz") == "" and EmberForge._se("acertou") == "acertou")
+	# golpe sem Forge: sem run, usa o golpe inteiro
+	a.golpe_atual = {"dano_pct": 3.0, "hits_extra": he}
+	_checar("sem Forge golpe_do_hit devolve o golpe", float(a.golpe_do_hit()["dano_pct"]) == 3.0)
 
 
 func _testar_ponte_rust() -> void:
