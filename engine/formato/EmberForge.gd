@@ -565,14 +565,21 @@ static func _proximo(v: Variant) -> Dictionary:
 	return {"se": str(v["se"]), "sub": str(v.get("sub", "")), "espera": clampi(int(round(float(v.get("espera_ms", 0)) * 60.0 / 1000.0)), 0, 600)}
 
 
-# Hits 2, 3… de um golpe com vários blocos active: [{dano_pct (0-100), hit {dx, dy, tempo}, derruba}].
+# Hits 2, 3… de um golpe com vários blocos active: cada um com o seu dano, nível, hit, propriedades e reações.
 static func _hits_extra(v: Variant) -> Array:
 	var r: Array = []
 	if typeof(v) != TYPE_ARRAY:
 		return r
 	for e in v:
 		if typeof(e) == TYPE_DICTIONARY and r.size() < 30:
-			r.append({"dano_pct": clampf(float(e.get("dano", 0.0)), 0.0, 100.0), "hit": Formato._hit(e.get("hit", {})), "derruba": bool(e.get("derruba", false))})
+			var nv: String = str(e.get("nivel", "mid"))
+			r.append({
+				"dano_pct": clampf(float(e.get("dano", 0.0)), 0.0, 100.0),
+				"nivel": nv if ["mid", "low", "overhead"].has(nv) else "mid",
+				"hit": Formato._hit(e.get("hit", {})) if e.has("hit") else {},
+				"props": Formato._props(e.get("props", [])),
+				"reacoes": _reacoes(e.get("reacoes", null)),
+			})
 	return r
 
 

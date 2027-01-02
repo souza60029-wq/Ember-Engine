@@ -1,3 +1,9 @@
+# Patch da Engine 0.14.26 — hits com todas as opções
+
+Não foi compilado nem rodado (sem Godot aqui): só revisão manual.
+
+- `hits_extra` (2º hit em diante) agora traz dano, nível, hit, propriedades e reações completos; `golpe_do_hit()` troca todos eles. Removido o "derruba" simples.
+
 # Patch da Engine 0.14.25 — se, vários hits, sprite de chão
 
 Não foi compilado nem rodado (sem Godot aqui): só revisão manual.

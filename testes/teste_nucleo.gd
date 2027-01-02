@@ -1082,8 +1082,8 @@ func _testar_patch62() -> void:
 	_checar("se no_ar", a._se_ok("no_ar") and not a._se_ok("em_pe"))
 	b.agachado = true
 	_checar("se adv_agachado", a._se_ok("adv_agachado") and a._se_ok(""))
-	var he: Array = EmberForge._hits_extra([{"dano": 7.5, "hit": {"dx": 10, "dy": 0, "tempo_ticks": 12}, "derruba": true}])
-	_checar("hits_extra lê dano e derruba", he.size() == 1 and is_equal_approx(float(he[0]["dano_pct"]), 7.5) and bool(he[0]["derruba"]))
+	var he: Array = EmberForge._hits_extra([{"dano": 7.5, "nivel": "low", "hit": {"dx": 10, "dy": 0, "tempo_ticks": 12}, "props": [{"k": "queda", "estagio": "frente"}], "reacoes": {"pe": {"anim": "caindo_frente", "sobe": 20}}}])
+	_checar("hits_extra lê dano, nível, props e reações", he.size() == 1 and is_equal_approx(float(he[0]["dano_pct"]), 7.5) and str(he[0]["nivel"]) == "low" and (he[0]["props"] as Array).size() == 1 and (he[0]["reacoes"] as Dictionary).has("pe"))
 	_checar("se desconhecido vira sempre", EmberForge._se("xyz") == "" and EmberForge._se("acertou") == "acertou")
 	# golpe sem Forge: sem run, usa o golpe inteiro
 	a.golpe_atual = {"dano_pct": 3.0, "hits_extra": he}

@@ -2535,7 +2535,7 @@ func pode_acertar() -> bool:
 	return run_atual() > _run_acertado
 
 
-# Dados do golpe para o hit que está valendo: do 2º hit em diante trocam dano, hit e derrubar pelos do bloco daquele hit.
+# Dados do golpe para o hit que está valendo: do 2º hit em diante trocam dano, nível, hit, propriedades e reações pelos da aba daquele hit.
 func golpe_do_hit() -> Dictionary:
 	var g: Dictionary = golpe_atual
 	var r: int = run_atual()
@@ -2545,12 +2545,11 @@ func golpe_do_hit() -> Dictionary:
 	var e: Dictionary = ex[r - 1]
 	var d: Dictionary = g.duplicate(false)
 	d["dano_pct"] = float(e["dano_pct"])
+	d["nivel"] = str(e["nivel"])
 	if not (e["hit"] as Dictionary).is_empty():
 		d["hit"] = e["hit"]
-	if bool(e.get("derruba", false)):
-		var ps: Array = (g.get("props", []) as Array).duplicate()
-		ps.append({"k": "queda", "estagio": "frente", "levantar": "", "anim_hit": ""})
-		d["props"] = ps
+	d["props"] = e["props"]
+	d["reacoes"] = e["reacoes"]
 	return d
 
 
