@@ -1,0 +1,11 @@
+[package]
+name = "ember_gdext"
+version = "0.1.0"
+edition = "2021"
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+ember_nucleo = { path = "../nucleo" }
+godot = { version = "0.2", default-features = false, features = ["api-4-2"] }
