@@ -312,3 +312,6 @@ Parede (Wall) com velocidade e altura; começo do núcleo em Rust; Android: sele
 ## 0.14.2 / 0.14.3 (junto, substitui o PATCH27)
 - Trava de sprite ("Ao chegar no fim: Trava"): `trava_solta` = lista de condições/estados que soltam a trava (mesmas condições do "Parar o loop se…" + novo tipo `estado`: pousou, no_ar, agachado, parado). Com a lista, o golpe fica no quadro de trava sem contar o tempo do golpe (não depende de startup/active/recovery) e termina na hora ao soltar. Sem lista: vale o tempo do golpe, como antes. Limite de 10 s.
 - Trava de movimento: novo modo "golpe inteiro" (não depende de recovery) e lista `solta` (condições/estados) que solta a trava em qualquer modo; depois de solta não volta a travar no mesmo movimento.
+
+## 0.14.27
+- Corrige "vários hits tratados como um só" e as reações por situação que nunca valiam: `Formato.normalizar_golpe` descartava `hits_extra` e `reacoes`. Agora são preservados (teste novo em `_testar_patch62`).

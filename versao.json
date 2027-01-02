@@ -1,9 +1,9 @@
 {
- "versao": "0.14.26",
+ "versao": "0.14.27",
  "repositorio": "souza60029-wq/Ember-Engine",
  "branch": "main",
  "notas": [
-  "Vários hits: cada hit com todas as opções (dano, nível, hit, propriedades, reações)."
+  "Corrige vários hits e reações por situação: a engine descartava hits_extra e reacoes ao carregar o golpe, então todo hit usava o dano e o efeito do hit 1."
  ],
  "arquivos": {
   "engine/atualizacao/Atualizador.gd": "c4a33a8b355fea039635a86a5d598f1c0d44d68bac3e059e89721fa484f5e616",
@@ -18,7 +18,7 @@
   "engine/editor/EditorPersonagem.gd": "6fc956d498f31898407071556a0d43e263fc6a53c069b03a651a3c4fb690376f",
   "engine/exportar/TelaExportar.gd": "a61ea9c64f4ba0d7b61999af040e77cb48121110343f6ef84d3434d346d6f4b3",
   "engine/formato/EmberForge.gd": "4815641273fdf94b2ef9e5e7684001def61fd35fd0e4fc59a4de29cd203ecb89",
-  "engine/formato/Formato.gd": "6db10ae23e112f88ee92e445732329205c719e7f7874411be1a60d7fb9335c8d",
+  "engine/formato/Formato.gd": "17f60df75baa3aaff7d0851404a06727dc48c1a34ece2e8e2a65707285106500",
   "engine/formato/Medidas.gd": "08ea2d6f9fe212b94d8fc4e91f7d64548a036a9db20d42dc90e1fe13105fd922",
   "engine/formato/Pacote.gd": "af3d5d8a3c9c72c81398b1a98ceb6760e54792a9938174c14d3736a540a3969c",
   "engine/formato/Recebidos.gd": "2ecab1d3a98d6f097df1bbbfa86d15b9b44a13ec322db91a23439f4d30a2ce7d",

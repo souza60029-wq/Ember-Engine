@@ -1088,6 +1088,10 @@ func _testar_patch62() -> void:
 	# golpe sem Forge: sem run, usa o golpe inteiro
 	a.golpe_atual = {"dano_pct": 3.0, "hits_extra": he}
 	_checar("sem Forge golpe_do_hit devolve o golpe", float(a.golpe_do_hit()["dano_pct"]) == 3.0)
+	# o golpe passa por normalizar_golpe ao carregar: hits_extra e reacoes têm que sobreviver (era a causa de "vários hits = um só")
+	var gn: Dictionary = Formato.normalizar_golpe({"nome": "X", "hits_extra": he, "reacoes": {"pe": {"anim": "caindo_frente", "sobe": 20}}})
+	_checar("normalizar_golpe mantém hits_extra", (gn.get("hits_extra", []) as Array).size() == 1)
+	_checar("normalizar_golpe mantém reacoes", (gn.get("reacoes", {}) as Dictionary).has("pe"))
 
 
 func _testar_ponte_rust() -> void:

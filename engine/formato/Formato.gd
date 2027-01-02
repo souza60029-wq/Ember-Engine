@@ -355,6 +355,11 @@ static func normalizar_golpe(g_in: Dictionary) -> Dictionary:
 		r["vida_max"] = clampf(float(g["vida_max"]), 1.0, 100.0)
 	if g.has("zoom") and typeof(g["zoom"]) == TYPE_DICTIONARY:
 		r["zoom"] = g["zoom"]
+	# Reações por situação e hits 2, 3… (cada um com dano/nível/hit/props/reações próprios): também eram descartados aqui.
+	if g.has("reacoes") and typeof(g["reacoes"]) == TYPE_DICTIONARY:
+		r["reacoes"] = g["reacoes"]
+	if g.has("hits_extra") and typeof(g["hits_extra"]) == TYPE_ARRAY:
+		r["hits_extra"] = g["hits_extra"]
 
 	r["nome"] = str(r["nome"]).strip_edges().left(40)
 	if r["nome"] == "":
